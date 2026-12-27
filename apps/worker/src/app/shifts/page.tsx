@@ -101,10 +101,10 @@ export default function ShiftsPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-surface pb-24">
+    <div className="min-h-dvh bg-surface pb-24 md:pb-12">
       <WorkerHeader title="My shifts" />
 
-      <main className="mx-auto w-full max-w-md space-y-3 px-4 pt-5">
+      <main className="mx-auto grid w-full max-w-md grid-cols-1 items-start gap-3 px-4 pt-5 md:max-w-5xl md:grid-cols-2 md:px-6 md:pt-8 [&>[role=alert]]:col-span-full [&>[role=status]]:col-span-full">
         {message !== null ? <Alert variant="success">{message}</Alert> : null}
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 

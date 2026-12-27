@@ -110,10 +110,10 @@ export default function JobsPage() {
   ];
 
   return (
-    <div className="min-h-dvh bg-surface pb-24">
+    <div className="min-h-dvh bg-surface pb-24 md:pb-12">
       <WorkerHeader title="Find a shift" />
 
-      <main className="mx-auto w-full max-w-md px-4 pt-4">
+      <main className="mx-auto w-full max-w-md px-4 pt-4 md:max-w-5xl md:px-6">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by date">
           {days.map((day) => (
             <button key={day.label} type="button" aria-pressed={from === day.value} className={chip(from === day.value)} onClick={() => setFrom(day.value)}>
@@ -126,7 +126,7 @@ export default function JobsPage() {
         </div>
 
         {coords !== null ? (
-          <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-surface-muted p-1" role="group" aria-label="Distance">
+          <div className="mt-2 grid max-w-md grid-cols-3 gap-1 rounded-xl bg-surface-muted p-1" role="group" aria-label="Distance">
             {DISTANCE_CHOICES.map((meters) => (
               <button
                 key={meters}
@@ -142,7 +142,7 @@ export default function JobsPage() {
         ) : null}
         {geoNote !== null ? <p role="status" className="mt-2 text-sm text-ink-muted">{geoNote}</p> : null}
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 grid grid-cols-1 items-start gap-3 md:grid-cols-2 lg:grid-cols-3 [&>[role=alert]]:col-span-full [&>[role=status]]:col-span-full">
           {error !== null ? (
             <Alert variant="danger">
               <p>We couldn&apos;t load shifts. Check your connection and try again.</p>

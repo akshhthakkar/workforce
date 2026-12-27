@@ -25,10 +25,11 @@ export default function WorkerHomePage() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-surface pb-24">
+    <div className="min-h-dvh bg-surface pb-24 md:pb-12">
       <WorkerHeader title="Workforce Jobs" />
 
-      <main className="mx-auto w-full max-w-md px-4 pt-8">
+      <main className="mx-auto w-full max-w-md px-4 pt-8 md:grid md:max-w-5xl md:grid-cols-2 md:gap-12 md:px-6 md:pt-14">
+        <div>
         <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink">
           Pick a shift. Show up. Get paid.
         </h1>
@@ -42,7 +43,13 @@ export default function WorkerHomePage() {
           </a>
         </div>
 
-        <section className="mt-10 space-y-3">
+        <p className="mt-8 hidden border-t border-stroke pt-5 text-sm leading-relaxed text-ink-muted md:block">
+          After you sign up, our team calls you to check your number. At the venue you check in with a
+          6-digit code, and your pay is recorded once your supervisor approves the shift.
+        </p>
+        </div>
+
+        <section className="mt-10 space-y-3 md:mt-0">
           <h2 className="font-semibold text-ink">Open now</h2>
           {shifts === null ? (
             <SlipSkeletons count={2} />
@@ -69,7 +76,7 @@ export default function WorkerHomePage() {
           )}
         </section>
 
-        <p className="mt-8 border-t border-stroke pt-5 text-sm leading-relaxed text-ink-muted">
+        <p className="mt-8 border-t border-stroke pt-5 text-sm leading-relaxed text-ink-muted md:hidden">
           After you sign up, our team calls you to check your number. At the venue you check in with a
           6-digit code, and your pay is recorded once your supervisor approves the shift.
         </p>

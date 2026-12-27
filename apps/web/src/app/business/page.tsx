@@ -100,6 +100,10 @@ export default function BusinessHomePage() {
       const page = await apiFetch<{ items: MyJob[] }>("/jobs/mine");
       setJobs(page.items);
     } catch (caught) {
+      if (caught instanceof ApiError && ["UNAUTHENTICATED", "INVALID_TOKEN"].includes(caught.problem.code ?? "")) {
+        window.location.assign("/sign-in");
+        return;
+      }
       if (caught instanceof ApiError && caught.problem.code === "PROFILE_INCOMPLETE") {
         window.location.assign("/business-onboarding");
         return;
@@ -216,7 +220,7 @@ export default function BusinessHomePage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 [&>*]:p-3 sm:[&>*]:p-5">
         <StatCard label="Posted Jobs" value={jobs?.length ?? "—"} hint="All-time listings" />
         <StatCard
           label="Live Listings"

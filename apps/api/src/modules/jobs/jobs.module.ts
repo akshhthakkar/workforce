@@ -3,7 +3,8 @@ import { BusinessJobsController, OpsJobsController, PublicJobsController } from 
 import { JobsService } from "./jobs.service";
 
 @Module({
-  controllers: [PublicJobsController, BusinessJobsController, OpsJobsController],
+  // Order matters: the public `jobs/:id` would otherwise capture `jobs/mine`.
+  controllers: [BusinessJobsController, PublicJobsController, OpsJobsController],
   providers: [JobsService],
   exports: [JobsService],
 })

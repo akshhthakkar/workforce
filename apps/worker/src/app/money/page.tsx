@@ -32,16 +32,16 @@ export default function MoneyPage() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-surface pb-24">
+    <div className="min-h-dvh bg-surface pb-24 md:pb-12">
       <WorkerHeader title="Money" />
 
-      <main className="mx-auto w-full max-w-md space-y-6 px-4 pt-5">
+      <main className="mx-auto w-full max-w-md space-y-6 px-4 pt-5 md:max-w-5xl md:px-6 md:pt-8">
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
         {money === null ? (
           error === null ? <SlipSkeletons count={2} /> : null
         ) : (
-          <>
+          <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-8 md:space-y-0">
             <section className="rounded-2xl bg-brand p-5 text-white">
               <h2 className="text-sm text-white/80">Earned and waiting to be paid</h2>
               <p className="mt-1 text-5xl font-bold tabular-nums">{rupees(money.payableRupees)}</p>
@@ -74,7 +74,7 @@ export default function MoneyPage() {
                 </ul>
               )}
             </section>
-          </>
+          </div>
         )}
       </main>
 

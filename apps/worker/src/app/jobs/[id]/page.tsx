@@ -96,10 +96,10 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
   }
 
   return (
-    <div className="min-h-dvh bg-surface pb-24">
+    <div className="min-h-dvh bg-surface pb-24 md:pb-12">
       <WorkerHeader title="Shift details" backHref="/work/jobs" />
 
-      <main className="mx-auto w-full max-w-md space-y-5 px-4 pt-5">
+      <main className="mx-auto w-full max-w-md space-y-5 px-4 pt-5 md:max-w-5xl md:px-6 md:pt-8">
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
         {message !== null ? (
           <Alert variant="success">
@@ -113,7 +113,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
         {job === null ? (
           error === null ? <SlipSkeletons count={2} /> : null
         ) : (
-          <>
+          <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-10 md:space-y-0">
             <div>
               <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink">{job.title}</h1>
               <p className="mt-1 text-ink-muted">{job.venueArea}</p>
@@ -173,7 +173,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                 );
               })}
             </div>
-          </>
+          </div>
         )}
       </main>
 

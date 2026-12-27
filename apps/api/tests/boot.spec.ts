@@ -40,6 +40,10 @@ describe("compiled API boot", () => {
       expect(response?.status, output).toBe(200);
       expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
       expect(response?.headers.get("x-powered-by")).toBeNull();
+
+      // "mine" must reach the signed-in route, not be parsed as a job id (400).
+      const mine = await fetch(`http://127.0.0.1:${port}/api/v1/jobs/mine`);
+      expect([401, 503]).toContain(mine.status);
     } finally {
       server.kill();
     }
