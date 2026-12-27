@@ -56,3 +56,13 @@ export async function resolveWorkerArrival(
     return { kind: "error", error: `You're signed in, but your account didn't load: ${reason}` };
   }
 }
+
+export type WorkerAccess = { kind: "allow" } | { kind: "go"; path: string } | { kind: "deny" };
+
+/** Whether a signed-in account may see a worker-only page. */
+export function workerAccessFor(me: AuthMe): WorkerAccess {
+  if (me.appUser === null) {
+    return { kind: "go", path: "/work/onboarding" };
+  }
+  return me.appUser.role === "WORKER" ? { kind: "allow" } : { kind: "deny" };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AuthMe } from "../src/lib/api";
-import { destinationFor, loadAccount, readAuthReturn, resolveArrival } from "../src/lib/auth-flow";
+import { accessFor, destinationFor, loadAccount, readAuthReturn, resolveArrival } from "../src/lib/auth-flow";
 
 const me = (role: string | null, profileKind: AuthMe["profileKind"] = null): AuthMe => ({
   email: "a@example.test",
@@ -57,5 +57,16 @@ describe("Google return", () => {
 
   it("recognises a code in the query as a return", () => {
     expect(readAuthReturn("https://x.test/sign-in?code=123")).toEqual({ kind: "google" });
+  });
+});
+
+describe("area access", () => {
+  it("lets only the right account in, and never sends it to sign out", () => {
+    expect(accessFor(me("BUSINESS", "business"), "business", "aal1")).toEqual({ kind: "allow" });
+    expect(accessFor(me("WORKER", "worker"), "business", "aal1")).toMatchObject({ kind: "deny", home: "/work" });
+    expect(accessFor(me("WORKER", "worker"), "ops", "aal1")).toMatchObject({ kind: "deny", home: "/work" });
+    expect(accessFor(me("ADMIN"), "ops", "aal1")).toEqual({ kind: "go", path: "/sign-in" });
+    expect(accessFor(me("ADMIN"), "ops", "aal2")).toEqual({ kind: "allow" });
+    expect(accessFor(me(null), "business", "aal1")).toEqual({ kind: "go", path: "/business-onboarding" });
   });
 });

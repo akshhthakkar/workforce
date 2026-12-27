@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AuthMe } from "../src/lib/api";
-import { readAuthReturn, resolveWorkerArrival } from "../src/lib/auth-flow";
+import { readAuthReturn, resolveWorkerArrival, workerAccessFor } from "../src/lib/auth-flow";
 
 const me = (role: string | null): AuthMe => ({
   email: "a@example.test",
@@ -30,5 +30,13 @@ describe("worker Google return", () => {
     expect(await resolveWorkerArrival(denied, deps(me(null)))).toEqual({ kind: "error", error: "Access denied" });
     const down = { hasSession: async () => true, fetchMe: async () => Promise.reject(new Error("API down")) };
     expect(await resolveWorkerArrival(google, down)).toMatchObject({ kind: "error" });
+  });
+});
+
+describe("worker-only pages", () => {
+  it("admits workers, finishes new profiles and refuses other roles", () => {
+    expect(workerAccessFor(me("WORKER"))).toEqual({ kind: "allow" });
+    expect(workerAccessFor(me(null))).toEqual({ kind: "go", path: "/work/onboarding" });
+    expect(workerAccessFor(me("BUSINESS"))).toEqual({ kind: "deny" });
   });
 });

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { DashboardShell } from "@workforce/ui";
 import { OpsSignOut } from "../ops/ops-sign-out";
+import { RequireArea } from "@/components/require-area";
 
 const BUSINESS_NAV = [
   { label: "Shifts & Applicants", href: "/business" },
@@ -15,6 +16,7 @@ export default function BusinessLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
+    <RequireArea area="business">
     <DashboardShell
       brandTitle="Workforce"
       brandSubtitle="Business Portal"
@@ -30,5 +32,6 @@ export default function BusinessLayout({ children }: { children: ReactNode }) {
     >
       {children}
     </DashboardShell>
+    </RequireArea>
   );
 }

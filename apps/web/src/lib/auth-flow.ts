@@ -83,3 +83,32 @@ export async function resolveArrival(returned: AuthReturn, deps: ArrivalDeps): P
   }
   return email === null ? { kind: "form", error: null } : { kind: "continue", email };
 }
+
+export type Area = "business" | "ops";
+
+export type Access =
+  | { kind: "allow" }
+  | { kind: "go"; path: string }
+  | { kind: "deny"; message: string; home: string };
+
+/** Whether a signed-in account may see an area. The API enforces this too. */
+export function accessFor(me: AuthMe, area: Area, assuranceLevel: string | null): Access {
+  if (me.appUser === null) {
+    return { kind: "go", path: "/business-onboarding" };
+  }
+  const { role } = me.appUser;
+  if (area === "business") {
+    if (role === "BUSINESS") {
+      return { kind: "allow" };
+    }
+  } else if (isStaffRole(role)) {
+    return assuranceLevel === "aal2" ? { kind: "allow" } : { kind: "go", path: "/sign-in" };
+  }
+  const home = role === "WORKER" ? "/work" : role === "BUSINESS" ? "/business" : "/ops";
+  const owner = area === "business" ? "business accounts" : "Workforce staff";
+  return {
+    kind: "deny",
+    home,
+    message: `This area is for ${owner}. You're signed in with a ${role.toLowerCase()} account.`,
+  };
+}
