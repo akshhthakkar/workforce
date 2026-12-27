@@ -7,10 +7,18 @@ import type { PrismaClient } from "@prisma/client";
  */
 export async function listTablesWithoutRls(prisma: PrismaClient): Promise<string[]> {
   const rows = await prisma.$queryRaw<Array<{ tablename: string }>>`
-    SELECT tablename
-    FROM pg_tables
-    WHERE schemaname = 'public' AND rowsecurity = false
-    ORDER BY tablename
+    SELECT t.tablename
+    FROM pg_tables t
+    WHERE t.schemaname = 'public' AND t.rowsecurity = false
+      -- Tables installed by an extension (PostGIS's spatial_ref_sys where the
+      -- image preloads it into public) belong to the extension, not the app.
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass
+          AND d.objid = format('%I.%I', t.schemaname, t.tablename)::regclass
+          AND d.deptype = 'e'
+      )
+    ORDER BY t.tablename
   `;
   return rows.map((row) => row.tablename);
 }
