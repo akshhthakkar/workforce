@@ -1,16 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Badge,
-  Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  EmptyState,
-  Input,
-} from "@workforce/ui";
+import { Alert, Button, buttonVariants, EmptyState } from "@workforce/ui";
+import { DutySlip, SlipSkeletons, rupees, timeRange } from "@/components/duty-slip";
 import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
 import { ApiError, apiFetch } from "@/lib/api";
 
@@ -26,16 +18,6 @@ type MyShift = {
   status: string;
   attendanceId: number | null;
 };
-
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 /** My shifts: confirmed bookings with check-in / check-out actions. */
 export default function ShiftsPage() {
@@ -122,111 +104,82 @@ export default function ShiftsPage() {
     <div className="min-h-dvh bg-surface pb-24">
       <WorkerHeader title="My shifts" />
 
-      <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-5">
+      <main className="mx-auto w-full max-w-md space-y-3 px-4 pt-5">
         {message !== null ? <Alert variant="success">{message}</Alert> : null}
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
         {items === null ? (
-          <Card>
-            <CardContent className="py-8 text-center text-sm text-ink-muted">
-              Loading your shifts…
-            </CardContent>
-          </Card>
+          <SlipSkeletons count={2} />
         ) : items.length === 0 ? (
           <EmptyState
             title="No confirmed shifts yet"
-            description="Browse open shifts near you and book or apply."
+            description="Book or apply for a shift and it shows up here."
             action={
-              <a
-                href="/work/jobs"
-                className={buttonVariants({ size: "sm", variant: "primary" })}
-              >
-                Browse jobs
+              <a href="/work/jobs" className={buttonVariants({ size: "sm", variant: "primary" })}>
+                Find a shift
               </a>
             }
           />
         ) : (
-          <div className="space-y-3">
-            {items.map((shift) => {
-              const checkedIn = shift.status === "CHECKED_IN";
-              const confirmed = shift.status === "CONFIRMED";
-              const busy = busyBookingId === shift.bookingId;
+          items.map((shift) => {
+            const checkedIn = shift.status === "CHECKED_IN";
+            const busy = busyBookingId === shift.bookingId;
+            const code = codes[shift.bookingId] ?? "";
 
-              return (
-                <Card key={shift.bookingId}>
-                  <CardContent className="space-y-2.5 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-ink">{shift.title}</p>
-                      <Badge variant={checkedIn ? "info" : "success"} dot>
-                        {checkedIn ? "Checked in" : "Confirmed"}
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-ink">
-                      {formatWhen(shift.startsAt)} →{" "}
-                      {new Date(shift.endsAt).toLocaleTimeString("en-IN", {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
+            return (
+              <DutySlip
+                key={shift.bookingId}
+                startsAt={shift.startsAt}
+                title={shift.title}
+                lines={[timeRange(shift.startsAt, shift.endsAt), `${shift.venueName}, ${shift.venueArea}`]}
+                stub={
+                  <div className="flex items-baseline justify-between">
+                    <p className="text-lg font-bold tabular-nums text-ink">
+                      {shift.earningsRupees === null ? "" : rupees(shift.earningsRupees)}
                     </p>
-                    <p className="text-sm text-ink-muted">
-                      {shift.venueName}, {shift.venueArea}
+                    <p className={`text-sm font-medium ${checkedIn ? "text-info" : "text-success"}`}>
+                      {checkedIn ? "You are checked in" : "Confirmed"}
                     </p>
-                    {shift.earningsRupees !== null ? (
-                      <p className="text-sm font-semibold text-brand tabular-nums">
-                        You earn ₹{shift.earningsRupees.toLocaleString("en-IN")}
-                      </p>
-                    ) : null}
+                  </div>
+                }
+              >
+                {shift.status === "CONFIRMED" ? (
+                  <form
+                    className="space-y-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void checkIn(shift);
+                    }}
+                  >
+                    <label className="block text-sm text-ink-muted" htmlFor={`checkin-${shift.bookingId}`}>
+                      At the venue, enter the 6-digit code from your supervisor
+                    </label>
+                    <input
+                      id={`checkin-${shift.bookingId}`}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="000000"
+                      className="h-14 w-full rounded-xl border border-stroke bg-surface text-center text-2xl font-bold tracking-[0.5em] tabular-nums text-ink placeholder:text-ink-muted/30 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                      value={code}
+                      onChange={(event) =>
+                        setCodes((current) => ({ ...current, [shift.bookingId]: event.target.value.replace(/\D/g, "") }))
+                      }
+                    />
+                    <Button type="submit" variant="action" className="w-full" disabled={busy || code.length !== 6}>
+                      {busy ? "Checking in…" : "Check in"}
+                    </Button>
+                  </form>
+                ) : null}
 
-                    {confirmed ? (
-                      <form
-                        className="flex items-center gap-2 pt-1"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          void checkIn(shift);
-                        }}
-                      >
-                        <label className="sr-only" htmlFor={`checkin-${shift.bookingId}`}>
-                          6-digit check-in code for {shift.title}
-                        </label>
-                        <Input
-                          id={`checkin-${shift.bookingId}`}
-                          inputMode="numeric"
-                          pattern="[0-9]{6}"
-                          maxLength={6}
-                          required
-                          placeholder="6-digit code"
-                          className="h-9 flex-1"
-                          value={codes[shift.bookingId] ?? ""}
-                          onChange={(event) =>
-                            setCodes((current) => ({
-                              ...current,
-                              [shift.bookingId]: event.target.value,
-                            }))
-                          }
-                        />
-                        <Button type="submit" size="sm" variant="action" disabled={busy}>
-                          {busy ? "Checking in…" : "Check in"}
-                        </Button>
-                      </form>
-                    ) : null}
-
-                    {checkedIn && shift.attendanceId !== null ? (
-                      <div className="pt-1">
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={busy}
-                          onClick={() => void checkOut(shift)}
-                        >
-                          {busy ? "Checking out…" : "Check out"}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                {checkedIn && shift.attendanceId !== null ? (
+                  <Button className="w-full" disabled={busy} onClick={() => void checkOut(shift)}>
+                    {busy ? "Checking out…" : "Check out"}
+                  </Button>
+                ) : null}
+              </DutySlip>
+            );
+          })
         )}
       </main>
 

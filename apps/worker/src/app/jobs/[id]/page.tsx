@@ -1,7 +1,8 @@
 "use client";
 
 import { use, useEffect, useRef, useState } from "react";
-import { Alert, Badge, Button, Card, CardContent } from "@workforce/ui";
+import { Alert, Button } from "@workforce/ui";
+import { DutySlip, SlipSkeletons, rupees, timeRange } from "@/components/duty-slip";
 import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
 import { ApiError, apiFetch } from "@/lib/api";
 
@@ -21,16 +22,6 @@ type JobDetail = {
   }>;
 };
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 /** Job detail: apply or instant-book a shift. Venue name shows once confirmed. */
 export default function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -38,6 +29,8 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyShiftId, setBusyShiftId] = useState<number | null>(null);
+  // Booking commits the worker to a shift, so it takes a second tap.
+  const [confirmingShiftId, setConfirmingShiftId] = useState<number | null>(null);
   const idempotencyKeysRef = useRef<Map<number, string>>(new Map());
 
   useEffect(() => {
@@ -106,84 +99,81 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     <div className="min-h-dvh bg-surface pb-24">
       <WorkerHeader title="Shift details" backHref="/work/jobs" />
 
-      <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-5">
+      <main className="mx-auto w-full max-w-md space-y-5 px-4 pt-5">
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
-        {message !== null ? <Alert variant="success">{message}</Alert> : null}
+        {message !== null ? (
+          <Alert variant="success">
+            <p>{message}</p>
+            <a href="/work/shifts" className="mt-1 inline-block font-semibold underline">
+              Go to My shifts
+            </a>
+          </Alert>
+        ) : null}
 
         {job === null ? (
-          <Card>
-            <CardContent className="py-8 text-center text-sm text-ink-muted">
-              Loading job details…
-            </CardContent>
-          </Card>
+          error === null ? <SlipSkeletons count={2} /> : null
         ) : (
-          <div className="space-y-5">
-            <Card>
-              <CardContent className="space-y-3 p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <h1 className="text-xl font-bold tracking-tight text-ink">{job.title}</h1>
-                  <Badge variant="brand">₹{job.payRupeesPerHour}/hr</Badge>
-                </div>
-                <p className="text-sm text-ink-muted">
-                  {job.venueArea}
-                  {job.venueName !== null
-                    ? ` · ${job.venueName}`
-                    : " · exact venue after confirmation"}
-                </p>
-                <p className="text-sm leading-relaxed text-ink">{job.description}</p>
-              </CardContent>
-            </Card>
+          <>
+            <div>
+              <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink">{job.title}</h1>
+              <p className="mt-1 text-ink-muted">{job.venueArea}</p>
+              <p className="mt-3 text-3xl font-bold tabular-nums text-brand">
+                {rupees(job.payRupeesPerHour)}
+                <span className="text-base font-normal text-ink-muted"> an hour</span>
+              </p>
+              <p className="mt-4 leading-relaxed text-ink">{job.description}</p>
+              <p className="mt-3 text-sm text-ink-muted">
+                {job.venueName ?? "You see the exact venue once your place is confirmed."}
+              </p>
+            </div>
 
-            <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold text-ink-muted">
-                Available shifts
-              </h2>
-              {job.shifts.map((shift) => (
-                <Card key={shift.shiftId}>
-                  <CardContent className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-ink">
-                        {formatWhen(shift.startsAt)} →{" "}
-                        {new Date(shift.endsAt).toLocaleTimeString("en-IN", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+            <div className="space-y-3">
+              <h2 className="font-semibold text-ink">Choose a shift</h2>
+              {job.shifts.map((shift) => {
+                const busy = busyShiftId === shift.shiftId;
+                const confirming = confirmingShiftId === shift.shiftId;
+                return (
+                  <DutySlip
+                    key={shift.shiftId}
+                    startsAt={shift.startsAt}
+                    title={timeRange(shift.startsAt, shift.endsAt)}
+                    lines={[shift.openSlots > 0 ? `${shift.openSlots} ${shift.openSlots === 1 ? "place" : "places"} left` : "Full"]}
+                    stub={
+                      <p className="text-sm text-ink-muted">
+                        You would earn{" "}
+                        <span className="text-lg font-bold tabular-nums text-ink">
+                          {shift.earningsRupees === null ? "nothing, it is full" : rupees(shift.earningsRupees)}
+                        </span>
                       </p>
-                      <Badge variant={shift.openSlots > 0 ? "success" : "neutral"}>
-                        {shift.openSlots > 0 ? `${shift.openSlots} open` : "Full"}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-ink-muted">
-                      Estimated earnings:{" "}
-                      <span className="font-semibold text-ink tabular-nums">
-                        ₹{shift.earningsRupees ?? "—"}
-                      </span>
-                    </p>
+                    }
+                  >
                     {shift.openSlots > 0 ? (
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex gap-2">
                         <Button
-                          size="sm"
-                          variant="action"
-                          disabled={busyShiftId === shift.shiftId}
-                          onClick={() => void instantBook(shift.shiftId)}
+                          className="flex-1"
+                          variant={confirming ? "primary" : "action"}
+                          disabled={busy}
+                          onClick={() => {
+                            if (!confirming) {
+                              setConfirmingShiftId(shift.shiftId);
+                              return;
+                            }
+                            setConfirmingShiftId(null);
+                            void instantBook(shift.shiftId);
+                          }}
                         >
-                          Book instantly
+                          {busy ? "Working…" : confirming ? "Tap again to confirm" : "Book now"}
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busyShiftId === shift.shiftId}
-                          onClick={() => void apply(shift.shiftId)}
-                        >
+                        <Button variant="outline" disabled={busy} onClick={() => void apply(shift.shiftId)}>
                           Apply
                         </Button>
                       </div>
                     ) : null}
-                  </CardContent>
-                </Card>
-              ))}
+                  </DutySlip>
+                );
+              })}
             </div>
-          </div>
+          </>
         )}
       </main>
 

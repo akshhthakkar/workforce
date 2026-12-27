@@ -1,66 +1,78 @@
-import { Badge, buttonVariants, Card, CardContent } from "@workforce/ui";
-import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
+"use client";
 
-/**
- * Worker PWA shell + Stage 1 sign-in entry.
- */
+import { useEffect, useState } from "react";
+import { buttonVariants } from "@workforce/ui";
+import { DutySlip, SlipSkeletons, rupees, startTime } from "@/components/duty-slip";
+import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
+import { apiFetch } from "@/lib/api";
+
+type Shift = {
+  jobId: number;
+  title: string;
+  venueArea: string;
+  payRupeesPerHour: number;
+  nextStart: string;
+};
+
+/** Worker home: what is open right now, then how to get it. */
 export default function WorkerHomePage() {
+  const [shifts, setShifts] = useState<Shift[] | null>(null);
+
+  useEffect(() => {
+    apiFetch<{ items: Shift[] }>("/jobs/feed?limit=3")
+      .then((page) => setShifts(page.items))
+      .catch(() => setShifts([]));
+  }, []);
+
   return (
     <div className="min-h-dvh bg-surface pb-24">
       <WorkerHeader title="Workforce Jobs" />
 
-      <main className="mx-auto w-full max-w-md space-y-5 px-4 pt-6">
-        <div className="rounded-2xl bg-brand p-5 text-white shadow-sm">
-          <Badge variant="action">Ahmedabad Pilot</Badge>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight">
-            Flexible paid shifts near you
-          </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-white/80">
-            Clear hourly pay, verified businesses, and payouts within 24 hours of attendance
-            confirmation.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            <a href="/work/jobs" className={buttonVariants({ variant: "action", size: "md" })}>
-              Browse jobs
-            </a>
-            <a
-              href="/work/sign-in"
-              className={buttonVariants({
-                variant: "outline",
-                size: "md",
-                className: "border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white",
-              })}
-            >
-              Sign in
-            </a>
-          </div>
+      <main className="mx-auto w-full max-w-md px-4 pt-8">
+        <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink">
+          Pick a shift. Show up. Get paid.
+        </h1>
+        <p className="mt-3 text-ink-muted">Paid work in Ahmedabad. Free to join, and the hourly pay is shown first.</p>
+        <div className="mt-5 flex gap-2.5">
+          <a href="/work/jobs" className={buttonVariants({ variant: "action", size: "lg", className: "flex-1" })}>
+            Find a shift
+          </a>
+          <a href="/work/sign-in" className={buttonVariants({ variant: "outline", size: "lg" })}>
+            Sign in
+          </a>
         </div>
 
-        <Card>
-          <CardContent className="space-y-3">
-            <p className="text-sm font-semibold text-ink">How it works</p>
-            <ol className="space-y-2.5 text-sm text-ink-muted">
-              <li className="flex gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
-                  1
-                </span>
-                <span>Browse open shifts without signing in.</span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
-                  2
-                </span>
-                <span>Create your profile in a minute — our team calls to verify your phone.</span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
-                  3
-                </span>
-                <span>Check in with a code and get paid on time.</span>
-              </li>
-            </ol>
-          </CardContent>
-        </Card>
+        <section className="mt-10 space-y-3">
+          <h2 className="font-semibold text-ink">Open now</h2>
+          {shifts === null ? (
+            <SlipSkeletons count={2} />
+          ) : shifts.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-stroke p-5 text-sm text-ink-muted">
+              Nothing is open this minute. New shifts are added through the day.
+            </p>
+          ) : (
+            shifts.map((shift) => (
+              <DutySlip
+                key={shift.jobId}
+                href={`/work/jobs/${shift.jobId}`}
+                startsAt={shift.nextStart}
+                title={shift.title}
+                lines={[shift.venueArea, `Starts ${startTime(shift.nextStart)}`]}
+                stub={
+                  <p className="text-lg font-bold tabular-nums text-ink">
+                    {rupees(shift.payRupeesPerHour)}
+                    <span className="text-sm font-normal text-ink-muted"> an hour</span>
+                  </p>
+                }
+              />
+            ))
+          )}
+        </section>
+
+        <p className="mt-8 border-t border-stroke pt-5 text-sm leading-relaxed text-ink-muted">
+          After you sign up, our team calls you to check your number. At the venue you check in with a
+          6-digit code, and your pay is recorded once your supervisor approves the shift.
+        </p>
       </main>
 
       <WorkerBottomNav active="jobs" />

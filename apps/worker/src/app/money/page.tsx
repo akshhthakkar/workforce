@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Badge, Card, CardContent, EmptyState, StatCard } from "@workforce/ui";
+import { Alert, EmptyState } from "@workforce/ui";
+import { SlipSkeletons, rupees } from "@/components/duty-slip";
 import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
 import { apiFetch } from "@/lib/api";
 
@@ -34,63 +35,45 @@ export default function MoneyPage() {
     <div className="min-h-dvh bg-surface pb-24">
       <WorkerHeader title="Money" />
 
-      <main className="mx-auto w-full max-w-md space-y-5 px-4 pt-5">
+      <main className="mx-auto w-full max-w-md space-y-6 px-4 pt-5">
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
         {money === null ? (
-          error === null ? (
-            <Card>
-              <CardContent className="py-8 text-center text-sm text-ink-muted">
-                Loading earnings…
-              </CardContent>
-            </Card>
-          ) : null
+          error === null ? <SlipSkeletons count={2} /> : null
         ) : (
           <>
-            <StatCard
-              label="Earned, awaiting payout"
-              value={`₹${money.payableRupees.toLocaleString("en-IN")}`}
-              hint="Payouts are sent after your supervisor confirms attendance — usually within 24 hours."
-              badge={<Badge variant="brand">Payable</Badge>}
-            />
+            <section className="rounded-2xl bg-brand p-5 text-white">
+              <h2 className="text-sm text-white/80">Earned and waiting to be paid</h2>
+              <p className="mt-1 text-5xl font-bold tabular-nums">{rupees(money.payableRupees)}</p>
+              <p className="mt-4 border-t border-dashed border-white/25 pt-3 text-sm text-white/80">
+                A shift counts here once your supervisor approves your attendance.
+              </p>
+            </section>
 
-            <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold text-ink-muted">
-                Payout history
-              </h2>
+            <section>
+              <h2 className="font-semibold text-ink">Paid to you</h2>
               {money.payouts.length === 0 ? (
-                <EmptyState
-                  title="No payouts yet"
-                  description="Completed and approved shifts will appear here."
-                />
+                <div className="mt-3">
+                  <EmptyState title="Nothing paid yet" description="Your payments are listed here with their dates." />
+                </div>
               ) : (
-                <Card>
-                  <ul className="divide-y divide-stroke">
-                    {money.payouts.map((payout) => (
-                      <li
-                        key={payout.payoutId}
-                        className="flex items-center justify-between px-4 py-3.5 text-sm"
-                      >
-                        <div>
-                          <p className="font-semibold text-ink tabular-nums">
-                            ₹{payout.amountRupees.toLocaleString("en-IN")}
-                          </p>
-                          <p className="text-xs text-ink-muted">
-                            {new Date(payout.createdAt).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                            })}
-                          </p>
-                        </div>
-                        <Badge variant={payout.status === "SENT" ? "success" : "warning"} dot>
-                          {payout.status}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
+                <ul className="mt-3 divide-y divide-stroke rounded-2xl border border-stroke bg-card">
+                  {money.payouts.map((payout) => (
+                    <li key={payout.payoutId} className="flex items-center justify-between px-4 py-3.5">
+                      <p className="text-sm text-ink-muted">
+                        {new Date(payout.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}
+                      </p>
+                      <div className="text-right">
+                        <p className="font-bold tabular-nums text-ink">{rupees(payout.amountRupees)}</p>
+                        <p className={`text-xs ${payout.status === "SENT" ? "text-success" : "text-warning"}`}>
+                          {payout.status === "SENT" ? "Sent" : "Processing"}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
+            </section>
           </>
         )}
       </main>
