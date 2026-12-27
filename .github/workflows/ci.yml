@@ -118,6 +118,9 @@ jobs:
       - name: Apply raw SQL migrations
         run: pnpm db:sql:apply
 
+      - name: Build the API (the boot test starts the compiled server)
+        run: pnpm --filter "@workforce/api..." run build
+
       - name: Run database tests (RLS audit must be green)
         run: pnpm --filter @workforce/db test
 

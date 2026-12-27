@@ -5,5 +5,6 @@ import { JobsService } from "./jobs.service";
 @Module({
   controllers: [PublicJobsController, BusinessJobsController, OpsJobsController],
   providers: [JobsService],
+  exports: [JobsService],
 })
 export class JobsModule {}

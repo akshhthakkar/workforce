@@ -3,8 +3,8 @@ import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { ENV } from "../../common/tokens";
 import type { Env } from "../../config/env";
-import type { AuditService } from "../platform/audit.service";
-import type { LedgerService } from "./ledger.service";
+import { AuditService } from "../platform/audit.service";
+import { LedgerService } from "./ledger.service";
 import { LedgerAccounts } from "./ledger.service";
 import {
   PAYMENT_PROVIDER,
@@ -15,6 +15,9 @@ import {
 /** The platform service fee: 20% of the shift pay (plan's assumption to tune). */
 export const FEE_NUMERATOR = 20n;
 export const FEE_DENOMINATOR = 100n;
+
+/** Room for a few round trips to a remote database while a row is locked. */
+const MONEY_TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
 function paymentsProblem(status: number, code: string, message: string): HttpException {
   return new HttpException({ code, message }, status);
@@ -56,17 +59,35 @@ export class PaymentsService {
       throw paymentsProblem(403, "PROFILE_INCOMPLETE", "complete your business profile first");
     }
 
+    const job = await this.prisma.job.findUnique({
+      where: { id: input.jobId },
+      select: { businessId: true },
+    });
+    if (job === null || job.businessId !== profile.id) {
+      throw paymentsProblem(404, "JOB_NOT_FOUND", `no job ${input.jobId} of yours`);
+    }
+
     const existing = await this.prisma.paymentIntent.findUnique({
       where: { idempotencyKey: input.idempotencyKey },
     });
-    if (existing !== null) {
-      return {
-        intentId: existing.id,
-        checkout: existing.providerRef !== null ? { orderId: existing.providerRef } : null,
-      };
+    if (
+      existing !== null &&
+      (existing.businessProfileId !== profile.id ||
+        existing.jobId !== input.jobId ||
+        existing.amountPaise !== input.amountPaise)
+    ) {
+      throw paymentsProblem(
+        409,
+        "IDEMPOTENCY_KEY_REUSED",
+        "this Idempotency-Key was already used for a different request",
+      );
+    }
+    if (existing !== null && existing.providerRef !== null) {
+      return { intentId: existing.id, checkout: { orderId: existing.providerRef, currency: "INR" } };
     }
 
-    const intent = await this.prisma.paymentIntent.create({
+    // A row without a providerRef means order creation failed earlier: retry it.
+    const intent = existing ?? await this.prisma.paymentIntent.create({
       data: {
         businessProfileId: profile.id,
         jobId: input.jobId,
@@ -139,39 +160,51 @@ export class PaymentsService {
     );
     const revenue = await this.ledger.ensureAccount(LedgerAccounts.PLATFORM_REVENUE, "REVENUE");
 
-    await this.ledger.postEntry({
-      debitAccountId: clearing,
-      creditAccountId: escrow,
-      amountPaise: input.amountPaise,
-      refType: "FUNDING",
-      refId: input.providerRef,
-      idempotencyKey: `funding:${input.providerRef}`,
-    });
-
     const feePaise = (input.amountPaise * FEE_NUMERATOR) / FEE_DENOMINATOR;
-    await this.ledger.postEntry({
-      debitAccountId: escrow,
-      creditAccountId: revenue,
-      amountPaise: feePaise,
-      refType: "FEE",
-      refId: input.providerRef,
-      idempotencyKey: `fee:${input.providerRef}`,
-    });
 
-    await this.prisma.paymentIntent.update({
-      where: { id: intent.id },
-      data: { status: "PAID" },
-    });
-    await this.prisma.invoice.create({
-      data: {
-        businessProfileId: intent.businessProfileId,
-        paymentIntentId: intent.id,
-        payPaise: input.amountPaise - feePaise,
-        feePaise,
-        taxPaise: 0n,
-        status: "PAID",
-      },
-    });
+    // One transaction: the status claim locks the intent row, so concurrent
+    // deliveries cannot double-invoice and a crash leaves nothing half-posted.
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.paymentIntent.updateMany({
+        where: { id: intent.id, status: { not: "PAID" } },
+        data: { status: "PAID" },
+      });
+      if (claimed.count === 0) {
+        return;
+      }
+      await this.ledger.postEntry(
+        {
+          debitAccountId: clearing,
+          creditAccountId: escrow,
+          amountPaise: input.amountPaise,
+          refType: "FUNDING",
+          refId: input.providerRef,
+          idempotencyKey: `funding:${input.providerRef}`,
+        },
+        tx,
+      );
+      await this.ledger.postEntry(
+        {
+          debitAccountId: escrow,
+          creditAccountId: revenue,
+          amountPaise: feePaise,
+          refType: "FEE",
+          refId: input.providerRef,
+          idempotencyKey: `fee:${input.providerRef}`,
+        },
+        tx,
+      );
+      await tx.invoice.create({
+        data: {
+          businessProfileId: intent.businessProfileId,
+          paymentIntentId: intent.id,
+          payPaise: input.amountPaise - feePaise,
+          feePaise,
+          taxPaise: 0n,
+          status: "PAID",
+        },
+      });
+    }, MONEY_TRANSACTION_OPTIONS);
     return { posted: true };
   }
 
@@ -216,46 +249,67 @@ export class PaymentsService {
     idempotencyKey: string,
     requestId: string,
   ): Promise<{ payoutId: number }> {
-    // Replay: the caller's idempotency key returns the original payout.
-    const existingPayout = await this.prisma.payout.findFirst({
-      where: { providerRef: idempotencyKey },
-      select: { id: true },
-    });
-    if (existingPayout !== null) {
-      return { payoutId: existingPayout.id };
-    }
-
     const payable = await this.ledger.ensureAccount(
       LedgerAccounts.payableFor(input.workerUserId),
       "PAYABLE",
     );
     const clearing = await this.ledger.ensureAccount(LedgerAccounts.PROVIDER_CLEARING, "CLEARING");
-    const balance = await this.ledger.accountBalancePaise(payable);
-    if (balance < input.amountPaise) {
-      throw paymentsProblem(
-        409,
-        "INSUFFICIENT_PAYABLE",
-        `the worker's payable balance is ${balance.toString()} paise`,
+
+    // The advisory lock serialises payouts from one payable account, so two
+    // requests cannot both pass the balance check.
+    const { payout, replayed } = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payable:${payable}`}))`;
+
+      const existing = await tx.payout.findUnique({ where: { providerRef: idempotencyKey } });
+      if (existing !== null) {
+        if (
+          existing.workerUserId !== input.workerUserId ||
+          existing.amountPaise !== input.amountPaise
+        ) {
+          throw paymentsProblem(
+            409,
+            "IDEMPOTENCY_KEY_REUSED",
+            "this Idempotency-Key was already used for a different payout",
+          );
+        }
+        return { payout: existing, replayed: true };
+      }
+
+      const balance = await this.ledger.accountBalancePaise(payable, tx);
+      if (balance < input.amountPaise) {
+        throw paymentsProblem(
+          409,
+          "INSUFFICIENT_PAYABLE",
+          `the worker's payable balance is ${balance.toString()} paise`,
+        );
+      }
+
+      const created = await tx.payout.create({
+        data: {
+          workerUserId: input.workerUserId,
+          bookingId: input.bookingId,
+          amountPaise: input.amountPaise,
+          status: "SENT",
+          providerRef: idempotencyKey,
+        },
+      });
+      await this.ledger.postEntry(
+        {
+          debitAccountId: payable,
+          creditAccountId: clearing,
+          amountPaise: input.amountPaise,
+          refType: "PAYOUT",
+          refId: `payout:${created.id}`,
+          idempotencyKey,
+        },
+        tx,
       );
+      return { payout: created, replayed: false };
+    }, MONEY_TRANSACTION_OPTIONS);
+    if (replayed) {
+      return { payoutId: payout.id };
     }
 
-    const payout = await this.prisma.payout.create({
-      data: {
-        workerUserId: input.workerUserId,
-        bookingId: input.bookingId,
-        amountPaise: input.amountPaise,
-        status: "SENT",
-        providerRef: idempotencyKey,
-      },
-    });
-    await this.ledger.postEntry({
-      debitAccountId: payable,
-      creditAccountId: clearing,
-      amountPaise: input.amountPaise,
-      refType: "PAYOUT",
-      refId: `payout:${payout.id}`,
-      idempotencyKey,
-    });
     await this.audit.record({
       actorUserId: financeUserId,
       action: "payout.create",

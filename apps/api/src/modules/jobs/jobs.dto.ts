@@ -10,11 +10,15 @@ export const createJobSchema = z.object({
   payRupeesPerHour: z.number().int().positive().max(100_000),
   shifts: z
     .array(
-      z.object({
-        startsAt: z.string().datetime(),
-        endsAt: z.string().datetime(),
-        slotsTotal: z.number().int().min(1).max(500),
-      }),
+      z
+        .object({
+          startsAt: z.string().datetime(),
+          endsAt: z.string().datetime(),
+          slotsTotal: z.number().int().min(1).max(500),
+        })
+        .refine((shift) => Date.parse(shift.endsAt) > Date.parse(shift.startsAt), {
+          message: "a shift must end after it starts",
+        }),
     )
     .min(1)
     .max(30),
@@ -29,7 +33,11 @@ export const jobFeedQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
   /** ISO date: only shifts starting on/after this (UTC). */
-  from: z.string().optional(),
+  from: z
+    .string()
+    .refine((value) => !Number.isNaN(Date.parse(value)), { message: "from must be an ISO date" })
+    .transform((value) => new Date(value).toISOString())
+    .optional(),
 });
 export type JobFeedQuery = z.infer<typeof jobFeedQuerySchema>;
 

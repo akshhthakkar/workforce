@@ -8,7 +8,11 @@ export class HealthService {
 
   /** True when the database answers a trivial query. */
   async checkDatabase(): Promise<boolean> {
-    const rows = await this.prisma.$queryRaw<Array<{ one: number }>>`SELECT 1 AS one`;
-    return rows.length === 1;
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ one: number }>>`SELECT 1 AS one`;
+      return rows.length === 1;
+    } catch {
+      return false;
+    }
   }
 }

@@ -27,6 +27,8 @@ export interface EnqueueTaskInput {
   refId?: string | null;
   payload: Prisma.InputJsonValue;
   runAfter?: Date;
+  /** Leave a task that is already waiting or running exactly as it is. */
+  onlyIfIdle?: boolean;
 }
 
 export interface EnqueueResult {
@@ -230,6 +232,13 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
       }
     }
 
+    if (
+      input.onlyIfIdle === true &&
+      (existing?.status === "PENDING" || existing?.status === "PROCESSING")
+    ) {
+      return { taskId: existing.id };
+    }
+
     // Idempotent re-enqueue: the row already tracks this logical task, so
     // refresh its schedule and reset transient state.
     const row =
@@ -337,8 +346,10 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
         throw new UnknownTaskTypeError(task.taskType);
       }
       await handler(payload);
-      await this.prisma.scheduledTask.update({
-        where: { id: taskId },
+      // Only close the row if it is still ours: a recurring handler has
+      // already put it back to PENDING for its next run.
+      await this.prisma.scheduledTask.updateMany({
+        where: { id: taskId, status: "PROCESSING" },
         data: { status: "DONE", lastError: null },
       });
     } catch (error) {

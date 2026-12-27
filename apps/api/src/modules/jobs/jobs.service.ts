@@ -1,10 +1,11 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
-import type { AuditService } from "../platform/audit.service";
-import type { RateLimitService } from "../platform/rate-limit.service";
+import { AuditService } from "../platform/audit.service";
+import { RateLimitService } from "../platform/rate-limit.service";
 import { NotificationService } from "../notifications/notification.service";
 import type { CreateJobInput, JobFeedQuery } from "./jobs.dto";
+import { generateCheckInCode } from "../attendance/attendance-core";
 import { shiftEarningsPaise } from "../booking/booking-core";
 
 function problem(status: number, code: string, message: string): HttpException {
@@ -82,6 +83,7 @@ export class JobsService {
           endsAt: new Date(shift.endsAt),
           slotsTotal: shift.slotsTotal,
           slotsFilled: 0,
+          checkInCode: generateCheckInCode(),
         })),
       });
       return job;

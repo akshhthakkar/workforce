@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Post } from "@nestjs
 import { z } from "zod";
 import { CurrentIdentity, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
-import type { StaffingService } from "./staffing.service";
+import { StaffingService } from "./staffing.service";
 import { staffingRequestSchema, quoteSchema } from "./staffing.dto";
 
 function badRequest(message: string): BadRequestException {

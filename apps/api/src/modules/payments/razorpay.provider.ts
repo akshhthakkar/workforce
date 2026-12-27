@@ -1,5 +1,5 @@
-import { createHmac } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import Razorpay from "razorpay";
 import { ENV } from "../../common/tokens";
 import type { Env } from "../../config/env";
@@ -72,7 +72,12 @@ export class RazorpayProvider implements PaymentProviderPort {
     }
     const body = typeof rawBody === "string" ? rawBody : rawBody.toString("utf8");
     const expected = createHmac("sha256", this.webhookSecret).update(body).digest("hex");
-    if (expected !== signature) {
+    const expectedBytes = Buffer.from(expected, "utf8");
+    const receivedBytes = Buffer.from(signature, "utf8");
+    if (
+      expectedBytes.length !== receivedBytes.length ||
+      !timingSafeEqual(expectedBytes, receivedBytes)
+    ) {
       return null;
     }
     const parsed = parseJson(rawBody) as RazorpayWebhookPayload;
@@ -108,8 +113,9 @@ export class RazorpayProvider implements PaymentProviderPort {
       }
       return "PENDING";
     } catch {
-      // A provider lookup failure must never move money; treat as pending.
-      return "PENDING";
+      // Never move money on a failed lookup, and do not acknowledge the
+      // webhook either: a non-2xx makes the provider deliver it again.
+      throw new ServiceUnavailableException("payment status lookup failed");
     }
   }
 }

@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Post } from "@nestjs
 import { z } from "zod";
 import { CurrentIdentity, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
-import type { SupportService } from "./support.service";
+import { SupportService } from "./support.service";
 
 function badRequest(message: string): BadRequestException {
   return new BadRequestException({ message, error: "Bad Request", statusCode: 400 });

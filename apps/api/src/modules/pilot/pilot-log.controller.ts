@@ -5,7 +5,7 @@ import { Roles } from "../identity/auth.decorators";
 import { CurrentIdentity, RequestId } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
 import { pilotQuerySchema } from "./pilot.dto";
-import type { PilotLogService } from "./pilot-log.service";
+import { PilotLogService } from "./pilot-log.service";
 
 @Controller("ops/pilot-log")
 @Roles("OPERATIONS", "ADMIN")

@@ -33,20 +33,25 @@ export class LedgerService {
 
   /** Creates the account if missing; returns its id. */
   async ensureAccount(name: string, kind: string): Promise<number> {
-    const account = await this.prisma.ledgerAccount.upsert({
-      where: { name },
-      create: { name, kind },
-      update: {},
+    // Not upsert: two first-time callers race there and one gets a unique
+    // violation. skipDuplicates is ON CONFLICT DO NOTHING.
+    await this.prisma.ledgerAccount.createMany({
+      data: [{ name, kind }],
+      skipDuplicates: true,
     });
+    const account = await this.prisma.ledgerAccount.findUniqueOrThrow({ where: { name } });
     return account.id;
   }
 
-  async accountBalancePaise(accountId: number): Promise<bigint> {
-    const debits = await this.prisma.ledgerEntry.aggregate({
+  async accountBalancePaise(
+    accountId: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<bigint> {
+    const debits = await db.ledgerEntry.aggregate({
       where: { debitAccountId: accountId },
       _sum: { amountPaise: true },
     });
-    const credits = await this.prisma.ledgerEntry.aggregate({
+    const credits = await db.ledgerEntry.aggregate({
       where: { creditAccountId: accountId },
       _sum: { amountPaise: true },
     });
@@ -57,11 +62,14 @@ export class LedgerService {
    * Posts one balanced entry. Idempotent on the key: a replay returns the
    * original entry (plan invariant #3). Amounts must be positive integers.
    */
-  async postEntry(input: PostEntryInput): Promise<{ entryId: number; replayed: boolean }> {
+  async postEntry(
+    input: PostEntryInput,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<{ entryId: number; replayed: boolean }> {
     if (input.amountPaise <= 0n) {
       throw new Error("ledger amounts must be positive paise integers");
     }
-    const existing = await this.prisma.ledgerEntry.findUnique({
+    const existing = await db.ledgerEntry.findUnique({
       where: { idempotencyKey: input.idempotencyKey },
       select: { id: true },
     });
@@ -69,7 +77,7 @@ export class LedgerService {
       return { entryId: existing.id, replayed: true };
     }
     try {
-      const entry = await this.prisma.ledgerEntry.create({
+      const entry = await db.ledgerEntry.create({
         data: {
           debitAccountId: input.debitAccountId,
           creditAccountId: input.creditAccountId,

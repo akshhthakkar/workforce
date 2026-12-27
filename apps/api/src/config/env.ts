@@ -26,6 +26,9 @@ const envSchema = z.object({
   // Brevo transactional email (Stage 4 notifications). Optional: without it
   // the email adapter log-and-skips — zero cost, nothing else degrades.
   BREVO_API_KEY: z.string().min(1).optional(),
+  // The payout sweep records payouts as SENT but transfers no money, so it
+  // stays off unless an operator really pays those records out another way.
+  AUTO_PAYOUTS_ENABLED: z.enum(["true", "false"]).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -35,7 +38,9 @@ export type LogLevel = Env["LOG_LEVEL"];
 
 /** Parses and validates an environment. Throws with every issue listed on failure. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  // A blank line such as `REDIS_URL=` (as in .env.example) means "not set".
+  const present = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
+  const result = envSchema.safeParse(present);
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)

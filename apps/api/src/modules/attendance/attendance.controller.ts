@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Post, Query } from "
 import { z } from "zod";
 import { CurrentIdentity, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
-import type { AttendanceService } from "./attendance.service";
+import { AttendanceService } from "./attendance.service";
 
 function badRequest(message: string): BadRequestException {
   return new BadRequestException({ message, error: "Bad Request", statusCode: 400 });

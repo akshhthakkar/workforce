@@ -1,10 +1,10 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
-import type { AuditService } from "../platform/audit.service";
-import type { ConsentService} from "../platform/consent.service";
+import { AuditService } from "../platform/audit.service";
+import { ConsentService} from "../platform/consent.service";
 import { ConsentType } from "../platform/consent.service";
-import type { RateLimitService } from "../platform/rate-limit.service";
+import { RateLimitService } from "../platform/rate-limit.service";
 import type { AuthIdentity } from "../identity/auth.types";
 import type { BusinessSignupInput, WorkerSignupInput } from "./signup.dto";
 

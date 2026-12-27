@@ -27,10 +27,19 @@ export async function findUnpaidAttendance(
     businessProfileId: number | null;
   }>
 > {
+  const paid = await prisma.payout.findMany({
+    where: { bookingId: { not: null } },
+    select: { bookingId: true },
+  });
+  const paidBookingIds = paid.flatMap((payout) =>
+    payout.bookingId === null ? [] : [payout.bookingId],
+  );
+
   const records = await prisma.attendanceRecord.findMany({
     where: {
       status: "COMPLETED",
       approvedAt: { not: null },
+      bookingId: { notIn: paidBookingIds },
     },
     include: {
       booking: {
@@ -46,18 +55,8 @@ export async function findUnpaidAttendance(
     orderBy: { approvedAt: "asc" },
   });
 
-  // Filter out records that already have a payout for this booking.
-  const bookingIds = records.map((record) => record.bookingId);
-  const existingPayouts = bookingIds.length > 0
-    ? await prisma.payout.findMany({
-        where: { bookingId: { in: bookingIds } },
-        select: { bookingId: true },
-      })
-    : [];
-  const paidBookingIds = new Set(existingPayouts.map((payout) => payout.bookingId));
-
   return records
-    .filter((record) => !paidBookingIds.has(record.bookingId) && record.booking.amountPaise !== null)
+    .filter((record) => record.booking.amountPaise !== null)
     .map((record) => ({
       attendanceId: record.id,
       bookingId: record.booking.id,

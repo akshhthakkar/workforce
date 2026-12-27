@@ -4,7 +4,7 @@ import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { CurrentIdentity, RequestId, Roles } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
 import { businessSignupSchema, workerSignupSchema } from "./signup.dto";
-import type { ProfilesService } from "./profiles.service";
+import { ProfilesService } from "./profiles.service";
 
 type ParseResult<T> =
   | { success: true; data: T }

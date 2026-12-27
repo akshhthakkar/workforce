@@ -3,7 +3,8 @@ import { z } from "zod";
 import { CurrentIdentity, Roles } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
 import { NOTIFICATION_EVENT_TYPES } from "./notification-core";
-import type { NotificationService, PreferencesResponse } from "./notification.service";
+import { NotificationService } from "./notification.service";
+import type { PreferencesResponse } from "./notification.service";
 
 function badRequest(message: string): BadRequestException {
   return new BadRequestException({

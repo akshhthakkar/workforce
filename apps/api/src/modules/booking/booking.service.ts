@@ -2,8 +2,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { NotificationService } from "../notifications/notification.service";
-import type { AuditService } from "../platform/audit.service";
-import type { RateLimitService } from "../platform/rate-limit.service";
+import { AuditService } from "../platform/audit.service";
+import { RateLimitService } from "../platform/rate-limit.service";
 import { bookingProblem, BOOKING_CODES, shiftEarningsPaise } from "./booking-core";
 import { checkInstantBookingEligibility, BOOKING_CODES_ELIGIBILITY } from "./booking-eligibility";
 import { findBackupCandidate, REPLACEMENT_WINDOW_MS } from "./backup-pool-automation";
@@ -225,7 +225,15 @@ export class BookingService {
       // not strand the worker if they already hold another booking — n/a
       // here; cancellation only frees capacity.
       await tx.$queryRaw`SELECT id FROM shifts WHERE id = ${booking.shiftId} FOR UPDATE`;
-      await tx.booking.update({ where: { id: bookingId }, data: { status: "CANCELLED" } });
+      // Re-check under the shift lock: of two concurrent cancels only one
+      // may free the slot.
+      const cancelled = await tx.booking.updateMany({
+        where: { id: bookingId, status: "CONFIRMED" },
+        data: { status: "CANCELLED" },
+      });
+      if (cancelled.count === 0) {
+        throw bookingProblem(409, "NOT_CANCELABLE", "only confirmed bookings can be cancelled");
+      }
       await tx.shift.update({
         where: { id: booking.shiftId },
         data: { slotsFilled: { decrement: 1 } },
@@ -278,6 +286,20 @@ export class BookingService {
     }
   }
 
+  /**
+   * Mirrors an attendance outcome onto the booking. Lives here because no
+   * other module may write bookings. Cancelled bookings are never revived.
+   */
+  async recordAttendanceOutcome(
+    bookingId: number,
+    status: "CHECKED_IN" | "COMPLETED" | "NO_SHOW",
+  ): Promise<void> {
+    await this.prisma.booking.updateMany({
+      where: { id: bookingId, status: { not: "CANCELLED" } },
+      data: { status },
+    });
+  }
+
   /** The locked, single-path booking transaction (invariant #1). */
   private async bookInsideTransaction(input: {
     workerUserId: number;
@@ -289,9 +311,16 @@ export class BookingService {
         // Invariant #3: replays return the original booking.
         const replay = await tx.booking.findUnique({
           where: { idempotencyKey: input.idempotencyKey },
-          select: { id: true, status: true, shiftStart: true },
+          select: { id: true, status: true, shiftStart: true, shiftId: true, workerUserId: true },
         });
         if (replay !== null) {
+          if (replay.workerUserId !== input.workerUserId || replay.shiftId !== input.shiftId) {
+            throw bookingProblem(
+              409,
+              "IDEMPOTENCY_KEY_REUSED",
+              "this Idempotency-Key was already used for a different booking",
+            );
+          }
           return { bookingId: replay.id, status: replay.status, shiftStart: replay.shiftStart };
         }
 

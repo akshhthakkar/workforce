@@ -15,8 +15,8 @@ import { Public, RequestId, Roles, StaffOnly } from "../identity/auth.decorators
 import { CurrentIdentity } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
 import { PAYMENT_PROVIDER, type PaymentProviderPort } from "./payment-provider";
-import type { PaymentsService } from "./payments.service";
-import type { LedgerService } from "./ledger.service";
+import { PaymentsService } from "./payments.service";
+import { LedgerService } from "./ledger.service";
 import { Inject } from "@nestjs/common";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import type { PrismaClient } from "@prisma/client";
@@ -45,7 +45,10 @@ export class BusinessPaymentsController {
       throw badRequest("Idempotency-Key header is required (8-64 url-safe characters)");
     }
     const parsed = z
-      .object({ jobId: z.number().int().positive(), amountRupees: z.number().int().positive() })
+      .object({
+        jobId: z.number().int().positive(),
+        amountRupees: z.number().int().positive().max(10_000_000),
+      })
       .safeParse(body);
     if (!parsed.success) {
       throw badRequest("jobId and amountRupees (whole rupees) are required");

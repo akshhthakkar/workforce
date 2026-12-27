@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
-import type { AuditService } from "../platform/audit.service";
+import { AuditService } from "../platform/audit.service";
 
 function supportProblem(status: number, code: string, message: string): HttpException {
   return new HttpException({ code, message }, status);

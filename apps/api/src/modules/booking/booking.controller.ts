@@ -14,8 +14,9 @@ import { z } from "zod";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { CurrentIdentity, RequestId, Roles } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
+import { generateCheckInCode } from "../attendance/attendance-core";
 import { applySchema, jobFeedQuerySchema } from "../jobs/jobs.dto";
-import type { BookingService } from "./booking.service";
+import { BookingService } from "./booking.service";
 
 function badRequest(message: string): BadRequestException {
   return new BadRequestException({
@@ -105,17 +106,20 @@ export class WorkerBookingsController {
     const limit = parsed.success ? parsed.data.limit : 25;
 
     const bookings = await this.prisma.booking.findMany({
-      where: { workerUserId, status: "CONFIRMED" },
+      where: { workerUserId, status: { in: ["CONFIRMED", "CHECKED_IN"] } },
       orderBy: { shiftStart: "asc" },
       take: limit,
       include: {
         shift: { include: { job: { select: { title: true, venueName: true, venueArea: true } } } },
+        attendance: { select: { id: true } },
       },
     });
     return {
       items: bookings.map((booking) => ({
         bookingId: booking.id,
         shiftId: booking.shiftId,
+        status: booking.status,
+        attendanceId: booking.attendance?.id ?? null,
         title: booking.shift.job.title,
         // Confirmed workers see the exact venue: masking ends at confirmation.
         venueName: booking.shift.job.venueName,
@@ -180,10 +184,22 @@ export class BusinessBookingsController {
       throw badRequest(`job ${jobId} is not yours`);
     }
 
+    // Shifts created before codes were assigned get one on first roster view.
+    const uncoded = await this.prisma.shift.findMany({
+      where: { jobId, checkInCode: null },
+      select: { id: true },
+    });
+    for (const shift of uncoded) {
+      await this.prisma.shift.updateMany({
+        where: { id: shift.id, checkInCode: null },
+        data: { checkInCode: generateCheckInCode() },
+      });
+    }
+
     const bookings = await this.prisma.booking.findMany({
       where: { shift: { jobId }, status: { in: ["CONFIRMED", "CHECKED_IN", "COMPLETED"] } },
       orderBy: { shiftStart: "asc" },
-      include: { shift: { select: { id: true, startsAt: true } } },
+      include: { shift: { select: { id: true, startsAt: true, checkInCode: true } } },
     });
     const workerIds = [...new Set(bookings.map((booking) => booking.workerUserId))];
     const workers = await this.prisma.workerProfile.findMany({
@@ -198,6 +214,7 @@ export class BusinessBookingsController {
         shiftId: booking.shiftId,
         startsAt: booking.shiftStart.toISOString(),
         status: booking.status,
+        checkInCode: booking.shift.checkInCode,
         workerName: workerById.get(booking.workerUserId)?.fullName ?? "unknown",
         workerPhone: workerById.get(booking.workerUserId)?.phone ?? "",
       })),

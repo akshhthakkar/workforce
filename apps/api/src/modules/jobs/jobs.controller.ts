@@ -1,10 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, Param, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import { Public, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import { CurrentIdentity } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
 import { createJobSchema, jobFeedQuerySchema } from "./jobs.dto";
-import type { JobsService } from "./jobs.service";
+import { JobsService } from "./jobs.service";
 
 type ParseResult<T> =
   | { success: true; data: T }
@@ -37,7 +37,7 @@ function requirePositiveInt(value: string): number {
 /**
  * Public job browsing — the plan lets workers browse before signing up.
  * Only APPROVED listings appear; venue names stay masked to confirmed
- * bookings (the worker passes workerConfirmed=1 from a booking link).
+ * bookings.
  */
 @Public()
 @Controller()
@@ -45,6 +45,7 @@ export class PublicJobsController {
   constructor(private readonly jobs: JobsService) {}
 
   @Get("jobs/feed")
+  @Header("Cache-Control", "public, max-age=15, stale-while-revalidate=30")
   async feed(@Query() query: unknown) {
     const parsed = jobFeedQuerySchema.safeParse(query);
     if (!parsed.success) {
@@ -58,15 +59,14 @@ export class PublicJobsController {
   }
 
   @Get("jobs/:id")
-  async detail(@Param("id") idParam: string, @Query() query: unknown) {
+  async detail(@Param("id") idParam: string) {
     const id = requirePositiveInt(idParam);
-    const parsed = z
-      .object({ workerConfirmed: z.enum(["1"]).optional() })
-      .safeParse(query);
+    // Anonymous view: the venue name is never unmasked from client input.
+    // Confirmed workers read it from GET /bookings/mine.
     return this.jobs.jobDetail(id, {
       businessUserId: null,
       isStaff: false,
-      workerConfirmedOnJob: parsed.success && parsed.data.workerConfirmed === "1",
+      workerConfirmedOnJob: false,
     });
   }
 }

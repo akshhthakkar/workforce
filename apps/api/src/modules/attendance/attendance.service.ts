@@ -1,12 +1,16 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { QUEUE_PORT, type QueuePort } from "../../queue/queue.service";
-import type { AuditService } from "../platform/audit.service";
+import { AuditService } from "../platform/audit.service";
+import { BookingService } from "../booking/booking.service";
+import { RateLimitService } from "../platform/rate-limit.service";
 import {
   ATTENDANCE_CODES,
   AUTO_REVIEW_GRACE_MS,
   AUTO_REVIEW_TASK_TYPE,
+  CHECK_IN_ATTEMPT_LIMIT,
+  CHECK_IN_ATTEMPT_WINDOW_SECONDS,
   attendanceProblem,
 } from "./attendance-core";
 
@@ -31,6 +35,10 @@ export class AttendanceService {
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
     @Inject(QUEUE_PORT) private readonly queue: QueuePort,
+    // Null defaults keep suites that construct this service directly working;
+    // Nest always injects the real instances.
+    @Inject(BookingService) private readonly bookings: BookingService | null = null,
+    @Inject(RateLimitService) private readonly rateLimit: RateLimitService | null = null,
   ) {}
 
   /** Payments module wires itself at boot (circular-dependency break). */
@@ -66,6 +74,19 @@ export class AttendanceService {
         `you have no booking on shift ${input.shiftId}`,
       );
     }
+    if (this.rateLimit !== null) {
+      const allowed = await this.rateLimit.consume(
+        `attendance:checkin:${workerUserId}:${input.shiftId}`,
+        CHECK_IN_ATTEMPT_LIMIT,
+        CHECK_IN_ATTEMPT_WINDOW_SECONDS,
+      );
+      if (!allowed) {
+        throw new HttpException(
+          { code: "RATE_LIMITED", message: "too many check-in attempts, try again later" },
+          429,
+        );
+      }
+    }
     if (booking.shift.checkInCode === null || booking.shift.checkInCode !== input.code) {
       throw attendanceProblem(403, ATTENDANCE_CODES.WRONG_CODE, "the check-in code is wrong");
     }
@@ -87,6 +108,8 @@ export class AttendanceService {
         checkedInAt: new Date(),
       },
     });
+
+    await this.bookings?.recordAttendanceOutcome(booking.id, "CHECKED_IN");
 
     // Wage protection: enqueue the silence watchdog — if nobody approves by
     // shift end + grace, ops review the record (ADR 0008).
@@ -122,6 +145,7 @@ export class AttendanceService {
       where: { id: attendanceId },
       data: { status: "COMPLETED", checkedOutAt: new Date() },
     });
+    await this.bookings?.recordAttendanceOutcome(record.bookingId, "COMPLETED");
     await this.audit.record({
       actorUserId: workerUserId,
       action: "attendance.check_out",
@@ -154,6 +178,7 @@ export class AttendanceService {
     if (record === null) {
       throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
     }
+    await this.assertMayManage(approverId, record.booking.shift.job.businessId);
     if (record.status !== "COMPLETED" && record.status !== "CHECKED_IN") {
       throw attendanceProblem(409, "NOT_APPROVABLE", `cannot approve a ${record.status} record`);
     }
@@ -194,15 +219,20 @@ export class AttendanceService {
   ): Promise<void> {
     const record = await this.prisma.attendanceRecord.findUnique({
       where: { id: attendanceId },
+      include: { booking: { include: { shift: { include: { job: true } } } } },
     });
     if (record === null) {
       throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
     }
+    await this.assertMayManage(correctorId, record.booking.shift.job.businessId);
     const before = toLoggable(record);
     const after = await this.prisma.attendanceRecord.update({
       where: { id: attendanceId },
       data: { status: input.status, correctionNote: input.correctionNote },
     });
+    if (input.status !== "DISPUTED") {
+      await this.bookings?.recordAttendanceOutcome(record.bookingId, input.status);
+    }
     await this.audit.record({
       actorUserId: correctorId,
       action: "attendance.correct",
@@ -212,6 +242,23 @@ export class AttendanceService {
       after: toLoggable(after),
       requestId,
     });
+  }
+
+  /**
+   * Tenant isolation: a business may only act on attendance for its own jobs.
+   * Staff roles are gated by the controller. 404, so ids are not confirmed.
+   */
+  private async assertMayManage(actorId: number, jobBusinessId: number | null): Promise<void> {
+    const actor = await this.prisma.user.findUnique({
+      where: { id: actorId },
+      select: { role: true, businessProfile: { select: { id: true } } },
+    });
+    if (actor?.role !== "BUSINESS") {
+      return;
+    }
+    if (jobBusinessId === null || actor.businessProfile?.id !== jobBusinessId) {
+      throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
+    }
   }
 
   /** The silence watchdog (queue handler): flag for ops review, pay on time. */

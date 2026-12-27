@@ -2,10 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { QUEUE_PORT, type QueuePort } from "../../queue/queue.service";
-import type { AuditService } from "../platform/audit.service";
-import type { LedgerService} from "../payments/ledger.service";
+import { AuditService } from "../platform/audit.service";
+import { LedgerService} from "../payments/ledger.service";
 import { LedgerAccounts } from "../payments/ledger.service";
-import type { PaymentsService } from "../payments/payments.service";
+import { PaymentsService } from "../payments/payments.service";
 import { findUnpaidAttendance } from "./payouts-automation-core";
 
 /**

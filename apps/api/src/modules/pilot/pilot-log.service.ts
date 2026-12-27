@@ -1,7 +1,7 @@
 import { BadRequestException, HttpException, Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
-import type { AuditService } from "../platform/audit.service";
+import { AuditService } from "../platform/audit.service";
 import { entriesToCsv, toLoggableEntry } from "./pilot-csv";
 import {
   pilotEntrySchema,

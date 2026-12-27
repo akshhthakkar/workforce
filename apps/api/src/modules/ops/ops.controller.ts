@@ -13,7 +13,7 @@ import { z } from "zod";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { CurrentIdentity, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
-import type { AuditService } from "../platform/audit.service";
+import { AuditService } from "../platform/audit.service";
 
 const verificationSchema = z.object({
   subjectUserId: z.number().int().positive(),

@@ -1,8 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import type { PilotLogEntry } from "@prisma/client";
 
+/** Spreadsheets execute cells that start with these; plain numbers are safe. */
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-]?[0-9]+$/;
+
 function csvCell(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
+  const safe = FORMULA_PREFIX.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
 }
 
 /** Serializes a pilot entry for logs and CSV without BigInt JSON crashes. */

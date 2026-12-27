@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
-import type { AuditService } from "../platform/audit.service";
-import type { JobsService } from "../jobs/jobs.service";
-import type { BookingService } from "../booking/booking.service";
+import { AuditService } from "../platform/audit.service";
+import { JobsService } from "../jobs/jobs.service";
+import { BookingService } from "../booking/booking.service";
 import { QUEUE_PORT, type QueuePort } from "../../queue/queue.service";
 import {
   STAFFING_CODES,

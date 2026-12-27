@@ -38,3 +38,15 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ DATABASE_URL: "x", NODE_ENV: "staging" })).toThrowError(/NODE_ENV/);
   });
 });
+
+describe("loadEnv blank values", () => {
+  it("treats an empty optional variable as unset", () => {
+    const env = loadEnv({ DATABASE_URL: "postgresql://x/x", REDIS_URL: "", SUPABASE_ANON_KEY: "" });
+    expect(env.REDIS_URL).toBeUndefined();
+    expect(env.SUPABASE_ANON_KEY).toBeUndefined();
+  });
+
+  it("still requires DATABASE_URL when it is blank", () => {
+    expect(() => loadEnv({ DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
+  });
+});

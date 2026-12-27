@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { loadEnv } from "./config/env";
 import { AppModule } from "./app.module";
+import { securityHeaders } from "./common/security-headers";
 
 /**
  * Loads the monorepo root .env when the platform has not injected a real
@@ -37,11 +39,13 @@ async function bootstrap(): Promise<void> {
   // rawBody keeps the exact request bytes for webhook signature verification
   // (Razorpay HMAC — plan invariant #3).
   try {
-    const app = await NestFactory.create(AppModule, {
+    const app = await NestFactory.create<NestExpressApplication>(AppModule, {
       logger: false,
       abortOnError: false,
       rawBody: true,
     });
+    app.disable("x-powered-by");
+    app.use(securityHeaders);
     app.setGlobalPrefix("api/v1");
     app.enableShutdownHooks();
     await app.listen(env.PORT, "0.0.0.0");

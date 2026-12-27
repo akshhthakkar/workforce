@@ -45,17 +45,13 @@ export class ReportsController {
       totalAttendance > 0 ? ((attendanceCounts.get("COMPLETED") ?? 0) / totalAttendance) * 100 : 0;
 
     // Repeat booking: workers with more than one completed booking.
-    const allCompleted = await this.prisma.booking.findMany({
+    const perWorker = await this.prisma.booking.groupBy({
+      by: ["workerUserId"],
       where: { status: "COMPLETED" },
-      select: { workerUserId: true },
+      _count: { _all: true },
     });
-    const workerCounts = new Map<number, number>();
-    for (const booking of allCompleted) {
-      workerCounts.set(booking.workerUserId, (workerCounts.get(booking.workerUserId) ?? 0) + 1);
-    }
-    const repeatWorkers = [...workerCounts.values()].filter((count) => count > 1).length;
-    const repeatRate =
-      workerCounts.size > 0 ? (repeatWorkers / workerCounts.size) * 100 : 0;
+    const repeatWorkers = perWorker.filter((row) => row._count._all > 1).length;
+    const repeatRate = perWorker.length > 0 ? (repeatWorkers / perWorker.length) * 100 : 0;
 
     const openDisputes = await this.prisma.dispute.count({ where: { status: "OPEN" } });
     const openIncidents = await this.prisma.incident.count({
