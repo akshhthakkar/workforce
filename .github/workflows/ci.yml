@@ -61,7 +61,7 @@ jobs:
         run: pnpm build
 
   db:
-    name: database migrations and RLS enforcement
+    name: database migrations, RLS and queue integration
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -79,8 +79,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        # Plain Redis defaults to noeviction when maxmemory is unset, which
+        # BullMQ requires.
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/workforce
+      REDIS_URL: redis://localhost:6379
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -108,3 +120,6 @@ jobs:
 
       - name: Run database tests (RLS audit must be green)
         run: pnpm --filter @workforce/db test
+
+      - name: Run API tests (queue outbox integration with live Redis)
+        run: pnpm --filter @workforce/api test
