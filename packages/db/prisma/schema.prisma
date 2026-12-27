@@ -1,0 +1,40 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Stage 0 baseline: identity only. Later stages extend this schema.
+//
+// Invariants (see AGENTS.md and docs/adr/):
+// - Every new table MUST get ENABLE ROW LEVEL SECURITY in sql-migrations/
+//   (deny by default — ADR 0006; CI fails otherwise).
+// - Columns, tables and enums map to snake_case (lowercase identifiers rule).
+// - Primary keys are integer identity (sequential, index-friendly).
+// - Raw SQL that Prisma cannot express lives in sql-migrations/, never here.
+// - Do not hand-edit generated migrations in prisma/migrations/ after they
+//   have been applied to any database (ADR 0003).
+
+enum UserRole {
+  WORKER
+  BUSINESS
+  OPERATIONS
+  FINANCE
+  ADMIN
+
+  @@map("user_role")
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String?   @unique
+  phone     String?   @unique
+  role      UserRole
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
