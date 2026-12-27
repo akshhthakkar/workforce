@@ -6,7 +6,8 @@
         "command": [
           "graphify-mcp",
           "graphify-out/graph.json"
-        ]
+        ],
+        "protocol": "legacy"
       }
     }
   }
