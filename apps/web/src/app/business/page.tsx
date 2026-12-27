@@ -573,7 +573,7 @@ export default function BusinessHomePage() {
                         </div>
                         <div className="flex items-center gap-3">
                           {entry.checkInCode ? (
-                            <Badge variant="brand" className="font-mono tracking-wider">
+                            <Badge variant="brand" className="font-mono">
                               Code: {entry.checkInCode}
                             </Badge>
                           ) : null}

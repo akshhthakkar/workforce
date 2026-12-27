@@ -84,7 +84,7 @@ export default function BusinessOnboardingPage() {
 
           <Card>
             <CardContent className="p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+              <p className="text-xs font-semibold text-brand">
                 Create business account
               </p>
               <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">

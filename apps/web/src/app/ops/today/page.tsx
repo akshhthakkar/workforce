@@ -125,7 +125,7 @@ export default function OpsTodayPage() {
                     className="rounded-lg border border-stroke bg-surface/60 p-4"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
+                      <p className="text-xs font-medium text-ink-muted">
                         {name.replace(/([A-Z])/g, " $1")}
                       </p>
                       <Badge variant={target.met ? "success" : "warning"}>

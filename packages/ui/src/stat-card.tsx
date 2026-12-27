@@ -18,7 +18,7 @@ export function StatCard({ label, value, hint, badge, className }: StatCardProps
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">{label}</p>
+        <p className="text-xs font-medium text-ink-muted">{label}</p>
         {badge}
       </div>
       <p className="mt-2.5 text-2xl font-bold tracking-tight text-ink tabular-nums">{value}</p>

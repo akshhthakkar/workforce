@@ -16,6 +16,16 @@ export interface EmailAdapterPort {
 
 export const EMAIL_ADAPTER = Symbol("EMAIL_ADAPTER");
 
+/**
+ * The parts of a fetch response used here. Declared locally because the global
+ * `Response` type differs between type-check setups (Vercel's lacks it).
+ */
+interface SendResult {
+  ok: boolean;
+  status: number;
+  text(): Promise<string>;
+}
+
 const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 const BREVO_TIMEOUT_MS = 10_000;
 /** Brevo requires a sender verified in its dashboard; one place to change it. */
@@ -49,7 +59,7 @@ export class LogEmailAdapter implements EmailAdapterPort {
     }
 
     // Node's global fetch — no SDK dependency behind this port.
-    const response = await fetch(BREVO_SEND_URL, {
+    const response = (await fetch(BREVO_SEND_URL, {
       method: "POST",
       headers: {
         "api-key": this.apiKey,
@@ -65,7 +75,7 @@ export class LogEmailAdapter implements EmailAdapterPort {
       // Every external call gets a timeout (plan item #29): a stuck send
       // must never hold the queue worker.
       signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
-    });
+    })) as unknown as SendResult;
 
     if (!response.ok) {
       // Throw with the provider status so the outbox row records the real

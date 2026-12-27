@@ -1,4 +1,5 @@
 import { Badge, buttonVariants } from "@workforce/ui";
+import { ShiftEstimator } from "./shift-estimator";
 
 const HOW_IT_WORKS_BUSINESS = [
   {
@@ -46,22 +47,18 @@ const SECTORS = [
 
 const TRUST_PILLARS = [
   {
-    tag: "01 · Identity",
     title: "18+ & phone-verified",
     text: "Our team calls every worker before their first shift and checks every business before listings go live.",
   },
   {
-    tag: "02 · Ledger",
     title: "Two numbers, never hidden",
     text: "Worker pay and the 20% service fee sit on separate lines before you confirm a single rupee.",
   },
   {
-    tag: "03 · Attendance",
     title: "Code-verified check-in",
     text: "6-digit check-in codes and supervisor sign-off create an auditable record for both sides.",
   },
   {
-    tag: "04 · Support",
     title: "Same-day local ops",
     text: "Disputes, no-shows, and safety issues go straight to our Ahmedabad operations desk.",
   },
@@ -141,20 +138,15 @@ export default function HomePage() {
       <section className="border-b border-stroke">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-stroke bg-card px-3 py-1 text-xs font-medium text-ink-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-              Live in Ahmedabad · Events, Hospitality & Retail
-            </div>
-
-            <h1 className="mt-5 text-balance text-4xl font-bold tracking-tight text-ink sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
+            <h1 className="text-balance text-4xl font-bold tracking-tight text-ink sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
               Work when you want.
               <br />
-              <span className="text-brand">Hire when you need.</span>
+              Hire when you need.
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
-              Phone-verified shift workers for weddings, banquets, catering, and shops — with
-              code-verified attendance and payouts within 24 hours.
+              Phone-verified shift workers in Ahmedabad for weddings, banquets, catering and
+              shops, with check-in by code and pay shown up front.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -172,66 +164,15 @@ export default function HomePage() {
               </a>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-stroke pt-6 text-xs font-medium text-ink-muted">
-              <span>₹0 fee for workers</span>
-              <span>·</span>
-              <span>18+ phone-verified roster</span>
-              <span>·</span>
-              <span>No app download required</span>
-            </div>
+            <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-2 border-t border-stroke pt-6 text-sm text-ink-muted">
+              <li>Free for workers</li>
+              <li>Every worker 18+ and phone-verified</li>
+              <li>No app to download</li>
+            </ul>
           </div>
 
-          {/* Product preview card — shows the real mechanics */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-stroke bg-card p-5 shadow-sm">
-              <div className="flex items-center justify-between border-b border-stroke pb-3.5">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-                    Tonight · 6:00 PM – 11:00 PM
-                  </p>
-                  <p className="mt-0.5 text-base font-bold text-ink">
-                    Banquet Servers · Sindhu Bhavan Rd
-                  </p>
-                </div>
-                <Badge variant="success" dot>
-                  Live
-                </Badge>
-              </div>
-
-              <div className="mt-4 space-y-2.5">
-                <div className="flex items-center justify-between rounded-xl border border-stroke bg-surface/70 px-3.5 py-2.5 text-sm">
-                  <div>
-                    <p className="font-semibold text-ink">Rohan Patel</p>
-                    <p className="text-xs text-ink-muted">Phone verified · Gujarati, Hindi</p>
-                  </div>
-                  <span className="rounded-md bg-brand-soft px-2.5 py-1 font-mono text-xs font-semibold tracking-wider text-brand">
-                    482 910
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-stroke bg-surface/70 px-3.5 py-2.5 text-sm">
-                  <div>
-                    <p className="font-semibold text-ink">Kiran Solanki</p>
-                    <p className="text-xs text-ink-muted">Phone verified · Gujarati, English</p>
-                  </div>
-                  <Badge variant="info">Checked in</Badge>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-xl bg-surface-muted/80 p-3.5 text-xs">
-                <div className="flex items-center justify-between text-ink-muted">
-                  <span>Worker pay (5 hrs × ₹140)</span>
-                  <span className="font-semibold text-ink tabular-nums">₹700</span>
-                </div>
-                <div className="mt-1.5 flex items-center justify-between text-ink-muted">
-                  <span>Service fee (20%)</span>
-                  <span className="font-semibold text-ink tabular-nums">₹140</span>
-                </div>
-                <div className="mt-2 flex items-center justify-between border-t border-stroke pt-2 font-semibold text-ink">
-                  <span>Total per worker</span>
-                  <span className="tabular-nums text-brand">₹840</span>
-                </div>
-              </div>
-            </div>
+            <ShiftEstimator />
           </div>
         </div>
       </section>
@@ -240,9 +181,6 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-              The reality
-            </p>
             <h2 className="mt-2 text-balance text-3xl font-bold tracking-tight text-ink">
               50 guests arriving. 3 helpers missing.
             </h2>
@@ -297,9 +235,6 @@ export default function HomePage() {
       <section id="how-it-works" className="border-y border-stroke bg-card py-16">
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
           <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-              How it works
-            </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
               Three steps, no middlemen
             </h2>
@@ -307,7 +242,7 @@ export default function HomePage() {
 
           <div className="mt-10 grid gap-8 md:grid-cols-2">
             <div className="rounded-2xl border border-stroke bg-surface p-6 sm:p-7">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+              <p className="text-xs font-semibold text-brand">
                 For businesses
               </p>
               <ol className="mt-5 divide-y divide-stroke">
@@ -324,7 +259,7 @@ export default function HomePage() {
             </div>
 
             <div className="rounded-2xl border border-stroke bg-surface p-6 sm:p-7">
-              <p className="text-xs font-semibold uppercase tracking-wider text-action-foreground">
+              <p className="text-xs font-semibold text-action-foreground">
                 For workers
               </p>
               <ol className="mt-5 divide-y divide-stroke">
@@ -347,9 +282,6 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-              Where we operate
-            </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
               Built for on-ground teams
             </h2>
@@ -372,9 +304,6 @@ export default function HomePage() {
       {/* ===== Trust ===== */}
       <section className="border-y border-stroke bg-card py-16">
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-            Built for trust
-          </p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
             Accountability on every shift
           </h2>
@@ -382,8 +311,7 @@ export default function HomePage() {
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {TRUST_PILLARS.map((item) => (
               <div key={item.title} className="rounded-xl border border-stroke bg-surface p-5">
-                <p className="font-mono text-xs font-semibold text-brand">{item.tag}</p>
-                <h3 className="mt-2.5 text-base font-bold text-ink">{item.title}</h3>
+                <h3 className="text-base font-bold text-ink">{item.title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{item.text}</p>
               </div>
             ))}
@@ -394,9 +322,6 @@ export default function HomePage() {
       {/* ===== Pricing ===== */}
       <section id="pricing" className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
         <div className="max-w-xl">
-          <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-            Clear pricing
-          </p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
             No hidden markups
           </h2>
@@ -407,7 +332,7 @@ export default function HomePage() {
 
         <div className="mt-8 grid overflow-hidden rounded-2xl border border-stroke bg-card sm:grid-cols-3">
           <div className="p-7">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <p className="text-xs font-semibold text-ink-muted">
               For workers
             </p>
             <p className="mt-3 text-4xl font-bold tracking-tight text-ink tabular-nums">₹0</p>
@@ -416,7 +341,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="border-t border-stroke p-7 sm:border-l sm:border-t-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <p className="text-xs font-semibold text-ink-muted">
               Worker hourly pay
             </p>
             <p className="mt-3 text-4xl font-bold tracking-tight text-brand tabular-nums">₹120+</p>
@@ -425,7 +350,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="border-t border-stroke p-7 sm:border-l sm:border-t-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <p className="text-xs font-semibold text-ink-muted">
               Platform service fee
             </p>
             <p className="mt-3 text-4xl font-bold tracking-tight text-ink tabular-nums">20%</p>
@@ -490,7 +415,7 @@ export default function HomePage() {
       {/* ===== Footer ===== */}
       <footer className="border-t border-stroke bg-card py-7">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-ink-muted sm:flex-row sm:px-6">
-          <p>© 2026 Workforce · Ahmedabad Pilot</p>
+          <p>© 2026 Workforce, Ahmedabad pilot</p>
           <div className="flex items-center gap-5">
             <a href="/sign-in" className="hover:text-ink">
               For businesses

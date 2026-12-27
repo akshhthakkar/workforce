@@ -55,7 +55,7 @@ export default function MoneyPage() {
             />
 
             <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <h2 className="text-xs font-semibold text-ink-muted">
                 Payout history
               </h2>
               {money.payouts.length === 0 ? (

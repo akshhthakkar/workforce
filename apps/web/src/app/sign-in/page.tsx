@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Badge, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
+import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { ApiError, apiFetch, isStaffRole, type AuthMe } from "@/lib/api";
 
@@ -227,14 +227,13 @@ export default function SignInPage() {
         </div>
 
         <div className="max-w-sm space-y-5">
-          <Badge variant="action">Business & Ops Portal</Badge>
           <h2 className="text-3xl font-bold leading-tight tracking-tight">
             Reliable shift staff, verified and ready.
           </h2>
           <ul className="space-y-2.5 text-sm text-white/80">
-            <li>01 · Post shifts or request managed staffing in minutes</li>
-            <li>02 · Share 6-digit check-in codes on your live roster</li>
-            <li>03 · Itemized invoices with transparent worker pay & fee</li>
+            <li>Post shifts or request managed staffing in minutes</li>
+            <li>Share 6-digit check-in codes on your live roster</li>
+            <li>Itemized invoices with transparent worker pay & fee</li>
           </ul>
         </div>
 
@@ -264,7 +263,7 @@ export default function SignInPage() {
           <Card>
             <CardContent className="p-6 sm:p-8">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+                <p className="text-xs font-semibold text-brand">
                   {stage === "email"
                     ? "Step 1 of 2"
                     : stage === "code"

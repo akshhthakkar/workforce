@@ -76,7 +76,7 @@ export default function OnboardingPage() {
 
       <Card>
         <CardContent className="p-6 sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+          <p className="text-xs font-semibold text-brand">
             Worker Profile
           </p>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink">

@@ -159,7 +159,15 @@ export default function JobsPage() {
 
         {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
-        {page === null ? (
+        {page === null && error !== null ? (
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="h-11 rounded-lg border border-stroke bg-card font-semibold text-ink transition-colors hover:border-brand/40 hover:text-brand"
+          >
+            Try again
+          </button>
+        ) : page === null ? (
           <Card>
             <CardContent className="py-8 text-center text-sm text-ink-muted">
               Loading jobs…

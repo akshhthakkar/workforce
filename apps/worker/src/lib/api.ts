@@ -31,6 +31,17 @@ function isProblem(value: unknown): value is ProblemDetails {
   );
 }
 
+/** The session token, or null: public pages must work without sign-in set up. */
+async function accessToken(): Promise<string | null> {
+  try {
+    const { getSupabaseClient } = await import("./supabase-client");
+    const session = await getSupabaseClient().auth.getSession();
+    return session.data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   init: {
@@ -40,9 +51,7 @@ export async function apiFetch<T>(
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
-  const { getSupabaseClient } = await import("./supabase-client");
-  const session = await getSupabaseClient().auth.getSession();
-  const token = session.data.session?.access_token ?? null;
+  const token = await accessToken();
 
   const response = await fetch(`/api/v1${path}`, {
     method: init.method ?? "GET",

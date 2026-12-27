@@ -116,7 +116,7 @@ export default function SignInPage() {
 
       <Card>
         <CardContent className="p-6 sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+          <p className="text-xs font-semibold text-brand">
             {stage === "email" ? "Step 1 of 2" : "Step 2 of 2"}
           </p>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink">

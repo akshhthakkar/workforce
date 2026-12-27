@@ -17,7 +17,7 @@ export function Table({ className, ...props }: TableHTMLAttributes<HTMLTableElem
 export function TableHeader({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <thead
-      className={cn("border-b border-stroke bg-surface-muted/70 text-xs font-semibold uppercase tracking-wider text-ink-muted", className)}
+      className={cn("border-b border-stroke bg-surface-muted/70 text-xs font-semibold text-ink-muted", className)}
       {...props}
     />
   );

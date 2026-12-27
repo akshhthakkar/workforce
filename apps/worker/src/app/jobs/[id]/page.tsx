@@ -135,7 +135,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
             </Card>
 
             <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <h2 className="text-xs font-semibold text-ink-muted">
                 Available shifts
               </h2>
               {job.shifts.map((shift) => (

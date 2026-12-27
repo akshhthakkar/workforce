@@ -5,6 +5,9 @@
  * Apps import this file from their globals.css: @import "@workforce/ui/styles/tokens.css";
  */
 
+/* Shared components live outside each app, so Tailwind must be told to scan them. */
+@source "../**/*.{ts,tsx}";
+
 @theme {
   --color-brand: #1e2a78;
   --color-brand-soft: #eef0fb;
@@ -27,4 +30,14 @@
   --color-info-soft: #dbeafe;
 
   --font-sans: var(--font-noto-sans), var(--font-noto-sans-gujarati), ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

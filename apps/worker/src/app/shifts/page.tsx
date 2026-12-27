@@ -195,7 +195,7 @@ export default function ShiftsPage() {
                           maxLength={6}
                           required
                           placeholder="6-digit code"
-                          className="h-9 flex-1 tracking-widest"
+                          className="h-9 flex-1"
                           value={codes[shift.bookingId] ?? ""}
                           onChange={(event) =>
                             setCodes((current) => ({
