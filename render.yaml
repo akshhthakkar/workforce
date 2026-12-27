@@ -22,6 +22,12 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      # Internal connection string of the Key Value instance below.
+      # Render requires noeviction on it, which BullMQ mandates.
+      - key: REDIS_URL
+        fromResource:
+          name: workforce-queue
+          property: connectionString
 
 databases:
   - name: workforce-queue

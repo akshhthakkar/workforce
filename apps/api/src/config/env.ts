@@ -10,6 +10,9 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   APP_VERSION: z.string().min(1).default("0.1.0"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required — see .env.example"),
+  // Optional: without a queue backend the API runs in outbox-only mode
+  // (tasks are stored; the sweeper triggers them once REDIS_URL exists).
+  REDIS_URL: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

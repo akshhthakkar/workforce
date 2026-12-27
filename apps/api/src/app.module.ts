@@ -8,9 +8,10 @@ import { LOGGER } from "./common/tokens";
 import { ConfigModule } from "./config/config.module";
 import { HealthModule } from "./modules/health/health.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { QueueModule } from "./queue/queue.module";
 
 @Module({
-  imports: [ConfigModule, HealthModule, PrismaModule],
+  imports: [ConfigModule, HealthModule, PrismaModule, QueueModule],
   providers: [
     {
       provide: APP_FILTER,
