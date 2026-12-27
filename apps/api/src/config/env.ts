@@ -13,6 +13,10 @@ const envSchema = z.object({
   // Optional: without a queue backend the API runs in outbox-only mode
   // (tasks are stored; the sweeper triggers them once REDIS_URL exists).
   REDIS_URL: z.string().min(1).optional(),
+  // Supabase Auth (ADR 0002). Publishable values by design; without them the
+  // authenticated endpoints answer 503 SUPABASE_NOT_CONFIGURED.
+  SUPABASE_URL: z.string().min(1).optional(),
+  SUPABASE_ANON_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

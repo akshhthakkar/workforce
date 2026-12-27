@@ -1,18 +1,40 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { AllExceptionsFilter } from "./common/http-exception.filter";
-import { type Logger } from "./common/logger";
+import { createLogger, type Logger } from "./common/logger";
 import { LoggingInterceptor } from "./common/logging.interceptor";
 import { RequestIdInterceptor } from "./common/request-id.interceptor";
-import { LOGGER } from "./common/tokens";
+import { ENV, LOGGER } from "./common/tokens";
 import { ConfigModule } from "./config/config.module";
+import { loadEnv, type Env } from "./config/env";
 import { HealthModule } from "./modules/health/health.module";
+import { IdentityModule } from "./modules/identity/identity.module";
+import { OpsModule } from "./modules/ops/ops.module";
+import { PilotModule } from "./modules/pilot/pilot.module";
+import { PlatformModule } from "./modules/platform/platform.module";
+import { ProfilesModule } from "./modules/profiles/profiles.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { QueueModule } from "./queue/queue.module";
 
 @Module({
-  imports: [ConfigModule, HealthModule, PrismaModule, QueueModule],
+  imports: [
+    ConfigModule,
+    IdentityModule,
+    PlatformModule,
+    HealthModule,
+    PrismaModule,
+    QueueModule,
+    ProfilesModule,
+    PilotModule,
+    OpsModule,
+  ],
   providers: [
+    { provide: ENV, useFactory: (): Env => loadEnv() },
+    {
+      provide: LOGGER,
+      useFactory: (env: Env): Logger => createLogger(env.LOG_LEVEL),
+      inject: [ENV],
+    },
     {
       provide: APP_FILTER,
       useFactory: (logger: Logger) => new AllExceptionsFilter(logger),

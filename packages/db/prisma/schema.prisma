@@ -60,12 +60,149 @@ model ScheduledTask {
 }
 
 model User {
-  id        Int       @id @default(autoincrement())
-  email     String?   @unique
-  phone     String?   @unique
-  role      UserRole
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id         Int       @id @default(autoincrement())
+  authUserId String?   @unique @map("auth_user_id") @db.Uuid
+  email      String?   @unique
+  phone      String?   @unique
+  role       UserRole
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workerProfile    WorkerProfile?
+  businessProfile  BusinessProfile?
 
   @@map("users")
+}
+
+// Minimal intake per the plan: name, phone (staff verify by calling),
+// area, languages, 18+ confirmation. Nothing else until payouts (ADR 0004).
+
+model WorkerProfile {
+  id               Int       @id @default(autoincrement())
+  userId           Int       @unique @map("user_id")
+  user             User      @relation(fields: [userId], references: [id])
+  fullName         String    @map("full_name")
+  phone            String
+  area             String
+  languages        String[]
+  adultConfirmedAt DateTime  @default(now()) @map("adult_confirmed_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("worker_profiles")
+}
+
+model BusinessProfile {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique @map("user_id")
+  user        User     @relation(fields: [userId], references: [id])
+  companyName String   @map("company_name")
+  contactName String   @map("contact_name")
+  phone       String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("business_profiles")
+}
+
+// Versioned DPDP consent (ADR 0002/0006); the 18+ attestation is stored as
+// a consent record alongside the profile.
+
+model ConsentRecord {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  noticeVersion String   @map("notice_version")
+  consentType   String   @map("consent_type")
+  grantedAt     DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("consent_records")
+}
+
+enum VerificationMethod {
+  PHONE_CALL
+
+  @@map("verification_method")
+}
+
+enum VerificationStatus {
+  VERIFIED
+  REJECTED
+
+  @@map("verification_status")
+}
+
+// Stage 1: staff verify worker phones by calling (ADR 0002).
+
+model VerificationRecord {
+  id            Int                @id @default(autoincrement())
+  subjectUserId Int                @map("subject_user_id")
+  method        VerificationMethod
+  status        VerificationStatus
+  verifiedById  Int?               @map("verified_by_id")
+  notes         String?
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([subjectUserId])
+  @@map("verification_records")
+}
+
+enum PilotEntryType {
+  SHIFT
+  ATTENDANCE
+  PAYMENT
+
+  @@map("pilot_entry_type")
+}
+
+// Stage 1 manual pilot log: shifts, attendance and payments recorded by ops
+// with full audit history (plan v2). Superseded by the real modules in
+// Stage 2; kept as the historical record. Amounts in paise (ADR 0004).
+
+model PilotLogEntry {
+  id           Int            @id @default(autoincrement())
+  entryType    PilotEntryType @map("entry_type")
+  workerName   String         @map("worker_name")
+  workerPhone  String         @map("worker_phone")
+  workerUserId Int?           @map("worker_user_id")
+  payload      Json
+  amountPaise  BigInt?        @map("amount_paise")
+  occurredOn   DateTime       @map("occurred_on") @db.Date
+  recordedById Int            @map("recorded_by_id")
+  note         String?
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([entryType, occurredOn])
+  @@map("pilot_log")
+}
+
+// Append-only audit trail; every mutation on profiles, verifications and the
+// pilot log writes a row (AGENTS.md invariant, ADR 0006).
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorUserId Int?     @map("actor_user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  before      Json?
+  after       Json?
+  requestId   String   @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+// Postgres fixed-window rate limiting for our own mutating endpoints
+// (Supabase handles OTP limits on its side; ADR 0002).
+
+model RateLimitBucket {
+  id          Int      @id @default(autoincrement())
+  bucketKey   String   @unique @map("bucket_key")
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+
+  @@map("rate_limits")
 }

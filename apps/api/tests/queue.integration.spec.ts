@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import path from "node:path";
 import process from "node:process";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@workforce/db";
@@ -25,7 +24,6 @@ if (!canRunIntegration) {
   );
 }
 
-const DB_PACKAGE_DIR = path.resolve(process.cwd(), "../../packages/db");
 const testEnv: Env = {
   NODE_ENV: "test",
   PORT: 4000,
@@ -41,13 +39,15 @@ describe.skipIf(!canRunIntegration)("queue outbox (integration)", () => {
 
   beforeAll(() => {
     // Self-contained: bring the database to the current migration state.
-    execFileSync("node", ["scripts/with-env.mjs", "prisma", "migrate", "deploy"], {
+    // pnpm --filter is cwd-independent; shell: pnpm is a .cmd shim on Windows.
+    const shell = process.platform === "win32";
+    execFileSync("pnpm", ["--filter", "@workforce/db", "migrate:deploy"], {
       stdio: "inherit",
-      cwd: DB_PACKAGE_DIR,
+      shell,
     });
-    execFileSync("node", ["scripts/apply-sql-migrations.mjs"], {
+    execFileSync("pnpm", ["--filter", "@workforce/db", "sql:apply"], {
       stdio: "inherit",
-      cwd: DB_PACKAGE_DIR,
+      shell,
     });
 
     const registry = new TaskHandlerRegistry();

@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from "@nestjs/common";
+import { Public } from "../identity/auth.decorators";
 import { ENV } from "../../common/tokens";
 import type { Env } from "../../config/env";
 import { HealthService } from "./health.service";
@@ -6,6 +7,7 @@ import { HealthService } from "./health.service";
 export const APP_NAME = "workforce-api";
 
 @Controller("health")
+@Public()
 export class HealthController {
   constructor(
     @Inject(HealthService) private readonly health: HealthService,
