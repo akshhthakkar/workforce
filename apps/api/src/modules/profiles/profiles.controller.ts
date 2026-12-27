@@ -1,8 +1,7 @@
-import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Post } from "@nestjs/common";
 import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
-import { CurrentIdentity, RequestId } from "../identity/auth.decorators";
+import { CurrentIdentity, RequestId, Roles } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
 import { businessSignupSchema, workerSignupSchema } from "./signup.dto";
 import type { ProfilesService } from "./profiles.service";
@@ -81,5 +80,28 @@ export class ProfilesController {
   ): Promise<{ userId: number }> {
     const input = parseOrThrow(businessSignupSchema, body);
     return this.profiles.upsertBusiness(identity, input, requestId);
+  }
+}
+
+/** Worker surface: opt in/out of the managed-staffing backup pool. */
+@Roles("WORKER")
+@Controller()
+export class WorkerBackupPoolController {
+  constructor(private readonly profiles: ProfilesService) {}
+
+  @Post("workers/backup-pool")
+  async join(
+    @CurrentIdentity() identity: AuthIdentity,
+    @RequestId() requestId: string,
+  ): Promise<{ backupPool: boolean }> {
+    return this.profiles.setBackupPool(identity, true, requestId);
+  }
+
+  @Delete("workers/backup-pool")
+  async leave(
+    @CurrentIdentity() identity: AuthIdentity,
+    @RequestId() requestId: string,
+  ): Promise<{ backupPool: boolean }> {
+    return this.profiles.setBackupPool(identity, false, requestId);
   }
 }

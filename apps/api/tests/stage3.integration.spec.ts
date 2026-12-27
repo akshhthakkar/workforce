@@ -163,13 +163,13 @@ describe.skipIf(!databaseUrl)("Stage 3 money and attendance invariants (integrat
 
     const first = await payments.settleFunding({
       providerRef: "pay_fake_stage3_1",
+      orderId: "pay_fake_stage3_1",
       amountPaise: 100_000n,
-      paymentIntentId: intent.id,
     });
     const replay = await payments.settleFunding({
       providerRef: "pay_fake_stage3_1",
+      orderId: "pay_fake_stage3_1",
       amountPaise: 100_000n,
-      paymentIntentId: intent.id,
     });
     expect(first.posted).toBe(true);
     expect(replay.posted).toBe(true);
@@ -311,14 +311,19 @@ describe.skipIf(!databaseUrl)("Stage 3 money and attendance invariants (integrat
     const balance = await ledger.accountBalancePaise(payable);
     expect(balance).toBe(48_000n);
 
+    // Unique keys per run — hardcoded keys replay from previous test runs
+    // against the shared persistent database.
+    const payoutKey = `stage3-pay-${randomUUID().slice(0, 8)}`;
+    const overdrawKey = `stage3-over-${randomUUID().slice(0, 8)}`;
+
     // The manual payout path: finance pays out, payable drops to zero.
-    await payments.recordPayout(biz, { workerUserId: worker, amountPaise: 48_000n, bookingId: booking.id }, REQUEST_ID);
+    await payments.recordPayout(biz, { workerUserId: worker, amountPaise: 48_000n, bookingId: booking.id }, payoutKey, REQUEST_ID);
     const afterPayout = await ledger.accountBalancePaise(payable);
     expect(afterPayout).toBe(0n);
 
     // Payout beyond the balance → clean 409.
     await expect(
-      payments.recordPayout(biz, { workerUserId: worker, amountPaise: 1n, bookingId: null }, REQUEST_ID),
+      payments.recordPayout(biz, { workerUserId: worker, amountPaise: 1n, bookingId: null }, overdrawKey, REQUEST_ID),
     ).rejects.toSatisfy((error: unknown) => {
       return (
         error instanceof HttpException &&

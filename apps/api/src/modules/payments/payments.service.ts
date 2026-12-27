@@ -98,25 +98,38 @@ export class PaymentsService {
    * The confirmed funding webhook: one FUNDING entry (provider clearing →
    * escrow) and one FEE entry (escrow → platform revenue), both idempotent
    * on the payment ref. Provider status is re-checked before anything posts.
+   * The webhook's orderId maps to the intent's providerRef (audit #1).
    */
   async settleFunding(input: {
     providerRef: string;
+    orderId: string | null;
     amountPaise: bigint;
-    paymentIntentId: number | null;
   }): Promise<{ posted: boolean }> {
     const status = await this.provider.fetchPaymentStatus(input.providerRef);
     if (status !== "PAID") {
       return { posted: false };
     }
 
-    const intent = await this.prisma.paymentIntent.findUnique({
-      where: { providerRef: input.providerRef },
-    });
+    // The intent stores the Razorpay ORDER id (createFundOrder); the webhook
+    // reports the PAYMENT id. Look up by orderId, not paymentRef (audit #1).
+    const intent = input.orderId !== null
+      ? await this.prisma.paymentIntent.findUnique({
+          where: { providerRef: input.orderId },
+        })
+      : await this.prisma.paymentIntent.findUnique({
+          where: { providerRef: input.providerRef },
+        });
     if (intent === null) {
       return { posted: false };
     }
     if (intent.status === "PAID") {
       return { posted: true };
+    }
+
+    // Cross-check: the webhook amount must match the intent's stored amount
+    // (audit #9 — never trust the event payload's amount).
+    if (input.amountPaise !== intent.amountPaise) {
+      return { posted: false };
     }
 
     const clearing = await this.ledger.ensureAccount(LedgerAccounts.PROVIDER_CLEARING, "CLEARING");
@@ -195,12 +208,23 @@ export class PaymentsService {
     });
   }
 
-  /** Manual payout by finance: payable → clearing, status SENT on success. */
+  /** Manual payout by finance: payable → clearing, status SENT on success.
+   *  Idempotent on the caller's key (invariant #3, audit #3). */
   async recordPayout(
     financeUserId: number,
     input: { workerUserId: number; amountPaise: bigint; bookingId: number | null },
+    idempotencyKey: string,
     requestId: string,
   ): Promise<{ payoutId: number }> {
+    // Replay: the caller's idempotency key returns the original payout.
+    const existingPayout = await this.prisma.payout.findFirst({
+      where: { providerRef: idempotencyKey },
+      select: { id: true },
+    });
+    if (existingPayout !== null) {
+      return { payoutId: existingPayout.id };
+    }
+
     const payable = await this.ledger.ensureAccount(
       LedgerAccounts.payableFor(input.workerUserId),
       "PAYABLE",
@@ -221,22 +245,23 @@ export class PaymentsService {
         bookingId: input.bookingId,
         amountPaise: input.amountPaise,
         status: "SENT",
+        providerRef: idempotencyKey,
       },
     });
-    const posted = await this.ledger.postEntry({
+    await this.ledger.postEntry({
       debitAccountId: payable,
       creditAccountId: clearing,
       amountPaise: input.amountPaise,
       refType: "PAYOUT",
       refId: `payout:${payout.id}`,
-      idempotencyKey: `payout:${payout.id}`,
+      idempotencyKey,
     });
     await this.audit.record({
       actorUserId: financeUserId,
       action: "payout.create",
       entityType: "payout",
       entityId: String(payout.id),
-      after: { workerUserId: input.workerUserId, amountPaise: input.amountPaise.toString(), posted: toLoggableEntryId(posted.entryId) },
+      after: { workerUserId: input.workerUserId, amountPaise: input.amountPaise.toString() },
       requestId,
     });
     return { payoutId: payout.id };
@@ -295,6 +320,3 @@ export class PaymentsService {
   }
 }
 
-function toLoggableEntryId(entryId: number): number {
-  return entryId;
-}

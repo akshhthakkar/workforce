@@ -27,3 +27,4 @@ graphify-out/*
 
 # prisma local artifacts
 packages/db/prisma/*.db
+*.tsbuildinfo

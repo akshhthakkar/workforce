@@ -96,10 +96,15 @@ export class FinancePaymentsController {
   async recordPayout(
     @CurrentIdentity() identity: AuthIdentity,
     @RequestId() requestId: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
     @Body() body: unknown,
   ) {
     if (identity.appUser === null) {
       throw badRequest("complete your staff profile first");
+    }
+    // Invariant #3: every mutating money endpoint requires an Idempotency-Key.
+    if (idempotencyKey === undefined || !/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) {
+      throw badRequest("Idempotency-Key header is required (8-64 url-safe characters)");
     }
     const parsed = z
       .object({
@@ -118,6 +123,7 @@ export class FinancePaymentsController {
         amountPaise: BigInt(parsed.data.amountRupees * 100),
         bookingId: parsed.data.bookingId ?? null,
       },
+      idempotencyKey,
       requestId,
     );
   }
@@ -160,14 +166,12 @@ export class PaymentsWebhookController {
 
     // The replay check happens inside settleFunding via the ledger keys and
     // the intent status — repeated deliveries are safe by construction.
-    const intent = await this.prisma.paymentIntent.findUnique({
-      where: { providerRef: event.paymentRef },
-      select: { id: true },
-    });
+    // Look up the intent for the audit, but don't gate the settlement on it —
+    // settleFunding does its own orderId/providerRef lookup.
     const posted = await this.payments.settleFunding({
       providerRef: event.paymentRef,
+      orderId: event.orderId,
       amountPaise: event.amountPaise ?? 0n,
-      paymentIntentId: intent?.id ?? null,
     });
     return { ok: true, posted: posted.posted };
   }

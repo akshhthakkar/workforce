@@ -23,6 +23,9 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: z.string().min(1).optional(),
   RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+  // Brevo transactional email (Stage 4 notifications). Optional: without it
+  // the email adapter log-and-skips — zero cost, nothing else degrades.
+  BREVO_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

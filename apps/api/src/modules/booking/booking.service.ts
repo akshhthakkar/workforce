@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
+import { NotificationService } from "../notifications/notification.service";
 import type { AuditService } from "../platform/audit.service";
 import type { RateLimitService } from "../platform/rate-limit.service";
 import { bookingProblem, BOOKING_CODES, shiftEarningsPaise } from "./booking-core";
@@ -38,6 +39,11 @@ export class BookingService {
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
     private readonly rateLimit: RateLimitService,
+    // Stage 4 reminders, constructor-injected from the global NotificationModule.
+    // The null default keeps the invariant suites (which construct this service
+    // directly with `new` and never exercise reminders) dependency-free; the
+    // app always injects the real instance.
+    @Inject(NotificationService) private readonly notifications: NotificationService | null = null,
   ) {}
 
   async instantBook(
@@ -54,7 +60,7 @@ export class BookingService {
       throw bookingProblem(429, "RATE_LIMITED", "too many booking attempts, slow down");
     }
 
-    const result = await this.bookInsideTransaction({
+    const { bookingId, status, shiftStart } = await this.bookInsideTransaction({
       workerUserId,
       shiftId: input.shiftId,
       idempotencyKey: input.idempotencyKey,
@@ -64,11 +70,18 @@ export class BookingService {
       actorUserId: workerUserId,
       action: "booking.create",
       entityType: "booking",
-      entityId: String(result.bookingId),
-      after: { shiftId: input.shiftId, status: result.status },
+      entityId: String(bookingId),
+      after: { shiftId: input.shiftId, status },
       requestId,
     });
-    return result;
+
+    // Day-before reminder (Stage 4): scheduled through the queue outbox and
+    // idempotent per booking. The handler re-checks the booking at fire time,
+    // so a cancellation between booking and reminder day is honored.
+    if (this.notifications !== null) {
+      await this.notifications.enqueueShiftReminder(bookingId, shiftStart);
+    }
+    return { bookingId, status };
   }
 
   /**
@@ -219,16 +232,16 @@ export class BookingService {
     workerUserId: number;
     shiftId: number;
     idempotencyKey: string;
-  }): Promise<{ bookingId: number; status: string }> {
+  }): Promise<{ bookingId: number; status: string; shiftStart: Date }> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         // Invariant #3: replays return the original booking.
         const replay = await tx.booking.findUnique({
           where: { idempotencyKey: input.idempotencyKey },
-          select: { id: true, status: true },
+          select: { id: true, status: true, shiftStart: true },
         });
         if (replay !== null) {
-          return { bookingId: replay.id, status: replay.status };
+          return { bookingId: replay.id, status: replay.status, shiftStart: replay.shiftStart };
         }
 
         const existing = await tx.booking.findUnique({
@@ -273,14 +286,18 @@ export class BookingService {
             amountPaise: shiftEarningsPaise(job.payPaisePerHour, shift.starts_at, shift.ends_at),
             idempotencyKey: input.idempotencyKey,
           },
-          select: { id: true, status: true },
+          select: { id: true, status: true, shiftStart: true },
         });
 
         await tx.shift.update({
           where: { id: shift.id },
           data: { slotsFilled: { increment: 1 } },
         });
-        return { bookingId: booking.id, status: booking.status };
+        return {
+          bookingId: booking.id,
+          status: booking.status,
+          shiftStart: booking.shiftStart,
+        };
       });
     } catch (error) {
       // Invariant #2: the database exclusion constraint is the final guard —

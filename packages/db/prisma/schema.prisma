@@ -86,6 +86,9 @@ model WorkerProfile {
   area             String
   languages        String[]
   adultConfirmedAt DateTime  @default(now()) @map("adult_confirmed_at") @db.Timestamptz(3)
+  // Opt-in backup pool (plan v2 Stage 4): only workers who explicitly join
+  // are candidates for managed-staffing replacements. Never defaulted true.
+  backupPool       Boolean   @default(false) @map("backup_pool")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -309,6 +312,8 @@ model Booking {
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   attendance    AttendanceRecord?
+  disputes      Dispute[]
+  rating        Rating?
 
   @@unique([shiftId, workerUserId])
   @@index([workerUserId])
@@ -423,4 +428,122 @@ model Invoice {
 
   @@index([businessProfileId])
   @@map("invoices")
+}
+
+// Stage 4: managed staffing (plan v2). A staffing order generates jobs and
+// shifts through the same shared model, so both modes converge here.
+
+enum StaffingOrderStatus {
+  REQUESTED
+  QUOTED
+  APPROVED
+  REJECTED
+  IN_PROGRESS
+  COMPLETED
+
+  @@map("staffing_order_status")
+}
+
+model StaffingOrder {
+  id                Int                @id @default(autoincrement())
+  businessProfileId Int                @map("business_profile_id")
+  title             String
+  description       String
+  venueName         String             @map("venue_name")
+  venueArea         String             @map("venue_area")
+  venueLat          Decimal            @map("venue_lat") @db.Decimal(9, 6)
+  venueLng          Decimal            @map("venue_lng") @db.Decimal(9, 6)
+  payPaisePerHour   BigInt             @map("pay_paise_per_hour")
+  slotsTotal        Int                @map("slots_total")
+  shiftsPerDay       Int                @default(1) @map("shifts_per_day")
+  days              Int                @default(1)
+  status            StaffingOrderStatus @default(REQUESTED)
+  quotedPaise       BigInt?            @map("quoted_paise")
+  approvedById      Int?               @map("approved_by_id")
+  approvedAt        DateTime?          @map("approved_at") @db.Timestamptz(3)
+  jobId             Int?               @map("job_id")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([businessProfileId])
+  @@map("staffing_orders")
+}
+
+// Stage 4: support (plan v2). Disputes on bookings/payments, safety
+// incidents, ratings with a 48-hour window and appeals.
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED_WORKER
+  RESOLVED_BUSINESS
+  RESOLVED_SPLIT
+  REJECTED
+
+  @@map("dispute_status")
+}
+
+model Dispute {
+  id          Int          @id @default(autoincrement())
+  bookingId   Int          @map("booking_id")
+  booking     Booking      @relation(fields: [bookingId], references: [id])
+  raisedById  Int          @map("raised_by_id")
+  status      DisputeStatus @default(OPEN)
+  reason      String
+  resolution  String?
+  resolvedById Int?         @map("resolved_by_id")
+  resolvedAt  DateTime?     @map("resolved_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([bookingId])
+  @@map("disputes")
+}
+
+model Incident {
+  id          Int      @id @default(autoincrement())
+  reportedById Int      @map("reported_by_id")
+  bookingId   Int?     @map("booking_id")
+  kind       String   // SAFETY | HARASSMENT | OTHER
+  description String
+  status      String   @default("OPEN") // OPEN | INVESTIGATING | RESOLVED
+  resolvedById Int?    @map("resolved_by_id")
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([reportedById])
+  @@map("incidents")
+}
+
+model Rating {
+  id          Int      @id @default(autoincrement())
+  bookingId   Int      @unique @map("booking_id")
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  workerUserId Int     @map("worker_user_id")
+  businessProfileId Int @map("business_profile_id")
+  stars       Int      // 1-5
+  comment     String?
+  appealReason String?  @map("appeal_reason")
+  appealedAt   DateTime? @map("appealed_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([workerUserId])
+  @@map("ratings")
+}
+
+// Stage 4: notification preferences (plan v2). Every channel is opt-in; the
+// matrix maps event types to channels per user.
+
+model NotificationPreference {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  eventType    String   @map("event_type") // JOB_MATCH | APPLICATION_DECISION | SHIFT_REMINDER | SHIFT_CHANGE | CANCELLATION | PAYOUT
+  emailEnabled Boolean  @default(true) @map("email_enabled")
+  pushEnabled  Boolean  @default(true) @map("push_enabled")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, eventType])
+  @@map("notification_preferences")
 }

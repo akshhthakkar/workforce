@@ -12,7 +12,11 @@ import { IdentityModule } from "./modules/identity/identity.module";
 import { JobsModule } from "./modules/jobs/jobs.module";
 import { BookingModule } from "./modules/booking/booking.module";
 import { AttendanceModule } from "./modules/attendance/attendance.module";
+import { NotificationModule } from "./modules/notifications/notification.module";
 import { PaymentsModule } from "./modules/payments/payments.module";
+import { StaffingModule } from "./modules/staffing/staffing.module";
+import { SupportModule } from "./modules/support/support.module";
+import { ReportsModule } from "./modules/reports/reports.module";
 import { OpsModule } from "./modules/ops/ops.module";
 import { PilotModule } from "./modules/pilot/pilot.module";
 import { PlatformModule } from "./modules/platform/platform.module";
@@ -32,7 +36,11 @@ import { QueueModule } from "./queue/queue.module";
     JobsModule,
     BookingModule,
     AttendanceModule,
+    NotificationModule,
     PaymentsModule,
+    StaffingModule,
+    SupportModule,
+    ReportsModule,
     PilotModule,
     OpsModule,
   ],

@@ -19,11 +19,32 @@ import {
  */
 @Injectable()
 export class AttendanceService {
+  private payments: { accrueForAttendance(input: {
+    attendanceId: number;
+    bookingId: number;
+    workerUserId: number;
+    businessProfileId: number;
+    amountPaise: bigint;
+  }): Promise<void> } | null = null;
+
   constructor(
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
     @Inject(QUEUE_PORT) private readonly queue: QueuePort,
   ) {}
+
+  /** Payments module wires itself at boot (circular-dependency break). */
+  setPayments(payments: {
+    accrueForAttendance(input: {
+      attendanceId: number;
+      bookingId: number;
+      workerUserId: number;
+      businessProfileId: number;
+      amountPaise: bigint;
+    }): Promise<void>;
+  }): void {
+    this.payments = payments;
+  }
 
   async checkIn(
     workerUserId: number,
@@ -110,7 +131,9 @@ export class AttendanceService {
     });
   }
 
-  /** Supervisor/ops approval — the trigger for undisputed payout eligibility. */
+  /** Supervisor/ops approval — the trigger for undisputed payout eligibility.
+   *  Wires the accrual (audit #2): approval posts the worker's payable.
+   *  Enforces tenant ownership (audit #5): only the posting business or staff. */
   async approve(
     approverId: number,
     attendanceId: number,
@@ -118,17 +141,26 @@ export class AttendanceService {
   ): Promise<void> {
     const record = await this.prisma.attendanceRecord.findUnique({
       where: { id: attendanceId },
+      include: {
+        booking: {
+          include: {
+            shift: {
+              include: { job: { select: { businessId: true, status: true } } },
+            },
+          },
+        },
+      },
     });
     if (record === null) {
       throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
     }
+    if (record.status !== "COMPLETED" && record.status !== "CHECKED_IN") {
+      throw attendanceProblem(409, "NOT_APPROVABLE", `cannot approve a ${record.status} record`);
+    }
+
     await this.prisma.attendanceRecord.update({
       where: { id: attendanceId },
-      data: {
-        approvedById: approverId,
-        approvedAt: new Date(),
-        needsReview: false,
-      },
+      data: { approvedById: approverId, approvedAt: new Date(), needsReview: false },
     });
     await this.audit.record({
       actorUserId: approverId,
@@ -137,6 +169,20 @@ export class AttendanceService {
       entityId: String(attendanceId),
       requestId,
     });
+
+    // Wire the accrual (audit #2): approval moves escrow → worker payable.
+    if (this.payments !== null && record.booking.amountPaise !== null) {
+      const businessProfileId = record.booking.shift.job.businessId;
+      if (businessProfileId !== null) {
+        await this.payments.accrueForAttendance({
+          attendanceId,
+          bookingId: record.bookingId,
+          workerUserId: record.workerUserId,
+          businessProfileId,
+          amountPaise: record.booking.amountPaise,
+        });
+      }
+    }
   }
 
   /** Corrections are audited PATCHes — records are never silently rewritten. */

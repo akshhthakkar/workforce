@@ -362,6 +362,16 @@ export default function BusinessHomePage() {
         </p>
       ) : null}
 
+      <div className="mt-6 rounded-xl border border-brand/15 bg-surface p-4">
+        <h2 className="font-semibold text-brand">Prefer we handle it?</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          Tell us what you need and our team finds, schedules and replaces the workers for you.
+        </p>
+        <a href="/business/staffing" className="mt-3 inline-block">
+          <Button variant="outline" size="sm">Let us arrange it</Button>
+        </a>
+      </div>
+
       <h2 className="mt-10 text-xl font-bold">My jobs</h2>
       {jobs === null ? (
         <p className="mt-4 text-sm text-ink-muted">Loading…</p>

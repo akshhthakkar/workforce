@@ -15,6 +15,10 @@ function conflict(message: string): HttpException {
   return new HttpException({ code: "ROLE_CONFLICT", message }, 409);
 }
 
+function profileIncomplete(message: string): HttpException {
+  return new HttpException({ code: "PROFILE_INCOMPLETE", message }, 403);
+}
+
 /**
  * Creates or updates the minimal Stage 1 profiles and the users row behind
  * them. First signup links the Supabase auth uid to a role; re-submitting
@@ -160,5 +164,40 @@ export class ProfilesService {
       requestId,
     });
     return { userId: user.userId };
+  }
+
+  /**
+   * Join or leave the backup pool (plan v2 Stage 4) — the opt-in roster that
+   * managed-staffing replacements pull from. Explicit set, not a toggle, so
+   * a retried request converges on the same state.
+   */
+  async setBackupPool(
+    identity: AuthIdentity,
+    backupPool: boolean,
+    requestId: string,
+  ): Promise<{ backupPool: boolean }> {
+    if (identity.appUser === null) {
+      throw profileIncomplete("complete your worker profile first");
+    }
+    const profile = await this.prisma.workerProfile.findUnique({
+      where: { userId: identity.appUser.id },
+      select: { id: true },
+    });
+    if (profile === null) {
+      throw profileIncomplete("complete your worker profile first");
+    }
+    await this.prisma.workerProfile.update({
+      where: { userId: identity.appUser.id },
+      data: { backupPool },
+    });
+    await this.audit.record({
+      actorUserId: identity.appUser.id,
+      action: "worker_profile.backup_pool",
+      entityType: "worker_profile",
+      entityId: String(profile.id),
+      after: { backupPool },
+      requestId,
+    });
+    return { backupPool };
   }
 }

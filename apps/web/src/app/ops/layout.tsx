@@ -9,8 +9,14 @@ export default function OpsLayout({ children }: { children: ReactNode }) {
         <nav className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-4 text-sm font-medium">
             <span className="text-brand">Workforce · Ops</span>
+            <a className="text-ink-muted hover:text-brand" href="/ops/today">
+              Today
+            </a>
             <a className="text-ink-muted hover:text-brand" href="/ops/workers">
               Workers
+            </a>
+            <a className="text-ink-muted hover:text-brand" href="/ops/staffing">
+              Staffing
             </a>
             <a className="text-ink-muted hover:text-brand" href="/ops/pilot-log">
               Pilot log
