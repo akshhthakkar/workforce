@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+.next/
+.turbo/
+coverage/
+
+# generated service worker (built by @serwist/next from src/app/sw.ts)
+apps/worker/public/sw.js
+
+# environment
+.env
+.env.*
+!.env.example
+
+# graphify context graph
+graphify-out/
+.graphify-cache/
+.graphify*
+
+# logs
+*.log
+
+# prisma local artifacts
+packages/db/prisma/*.db

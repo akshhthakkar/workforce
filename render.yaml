@@ -1,0 +1,31 @@
+# Render blueprint (zero-cost development + demo tier).
+# Stage G5 ("before going live" gate) upgrades these to paid plans before any
+# real money flows through the platform — see docs/adr/0005-zero-cost-stack.md.
+
+services:
+  - type: web
+    name: workforce-api
+    runtime: node
+    plan: free
+    # Frankfurt pairs with the current Supabase project (eu-west-1). At the
+    # go-live gate G5 both regions should move together (ideally India).
+    region: frankfurt
+    buildCommand: npm install -g pnpm@12.31.0 && pnpm install --no-frozen-lockfile && pnpm exec turbo build --filter=@workforce/api
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: APP_VERSION
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+
+databases:
+  - name: workforce-queue
+    type: redis
+    plan: free
+    # BullMQ requires noeviction: job data must never be silently evicted.
+    maxmemoryPolicy: noeviction
