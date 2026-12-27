@@ -26,6 +26,11 @@ export class StaffMfaGuard implements CanActivate {
     if (!request.identity) {
       return true; // RolesGuard owns the unauthenticated case.
     }
+    // Businesses share a few supervisor routes. They are not staff (ADR 0002)
+    // and are confined to their own jobs by the service's tenant check.
+    if (request.identity.appUser?.role === "BUSINESS") {
+      return true;
+    }
     if (request.identity.supabase.authenticatorLevel !== "aal2") {
       throw new HttpException(
         {

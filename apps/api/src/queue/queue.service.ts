@@ -287,6 +287,31 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
     return rows.length;
   }
 
+  /**
+   * Runs due tasks in this process, for deployments with no queue backend
+   * that call in from a scheduler. Claiming keeps it safe beside BullMQ.
+   * Stops before the time budget so a serverless request can finish.
+   */
+  async runDue(limit = 50, budgetMs = 25_000): Promise<number> {
+    const startedAt = Date.now();
+    const rows = await this.prisma.$queryRaw<Array<{ id: number }>>`
+      SELECT id FROM scheduled_tasks
+      WHERE (status = 'PENDING' AND run_after <= now())
+         OR (status = 'PROCESSING' AND updated_at < now() - make_interval(secs => ${PROCESSING_LEASE_SECONDS}))
+      ORDER BY run_after
+      LIMIT ${limit}
+    `;
+    let ran = 0;
+    for (const row of rows) {
+      if (Date.now() - startedAt >= budgetMs) {
+        break;
+      }
+      await this.runTask(row.id);
+      ran += 1;
+    }
+    return ran;
+  }
+
   private async addTaskJob(taskId: number, attempts: number, runAfter: Date): Promise<void> {
     if (!this.queue) {
       return; // outbox-only mode: the sweeper triggers it once a backend exists

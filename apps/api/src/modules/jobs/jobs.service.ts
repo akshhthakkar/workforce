@@ -12,6 +12,8 @@ function problem(status: number, code: string, message: string): HttpException {
   return new HttpException({ code, message }, status);
 }
 
+const ALERT_BATCH_SIZE = 10;
+
 interface FeedRow {
   id: number;
   title: string;
@@ -131,12 +133,18 @@ export class JobsService {
         select: { userId: true },
         take: 100,
       });
-      for (const worker of workers) {
-        await this.notifications.sendNotification(worker.userId, "JOB_MATCH", {
-          jobTitle: job.title,
-          venueArea: job.venueArea,
-          payRupeesPerHour: Number(job.payPaisePerHour) / 100,
-        });
+      const notifications = this.notifications;
+      for (let start = 0; start < workers.length; start += ALERT_BATCH_SIZE) {
+        // allSettled: the job is already approved; a failed email is not fatal.
+        await Promise.allSettled(
+          workers.slice(start, start + ALERT_BATCH_SIZE).map((worker) =>
+            notifications.sendNotification(worker.userId, "JOB_MATCH", {
+              jobTitle: job.title,
+              venueArea: job.venueArea,
+              payRupeesPerHour: Number(job.payPaisePerHour) / 100,
+            }),
+          ),
+        );
       }
     }
   }
@@ -261,7 +269,10 @@ export class JobsService {
   }
 
   /** The business's own jobs with shift summaries and pending-applicant counts. */
-  async myJobs(businessUserId: number): Promise<{
+  async myJobs(
+    businessUserId: number,
+    page: { cursor?: number; limit: number } = { limit: 100 },
+  ): Promise<{
     items: Array<{
       jobId: number;
       title: string;
@@ -271,6 +282,7 @@ export class JobsService {
       pendingApplications: number;
       shifts: Array<{ shiftId: number; startsAt: string; openSlots: number }>;
     }>;
+    nextCursor: number | null;
   }> {
     const profile = await this.prisma.businessProfile.findUnique({
       where: { userId: businessUserId },
@@ -280,14 +292,19 @@ export class JobsService {
       throw problem(403, "PROFILE_INCOMPLETE", "complete your business profile first");
     }
 
-    const jobs = await this.prisma.job.findMany({
-      where: { businessId: profile.id },
+    const rows = await this.prisma.job.findMany({
+      where: {
+        businessId: profile.id,
+        ...(page.cursor !== undefined ? { id: { lt: page.cursor } } : {}),
+      },
       orderBy: { id: "desc" },
+      take: page.limit + 1,
       include: {
         shifts: { orderBy: { startsAt: "asc" }, select: { id: true, startsAt: true, slotsTotal: true, slotsFilled: true } },
       },
     });
 
+    const jobs = rows.slice(0, page.limit);
     const jobIds = jobs.map((job) => job.id);
     const pending = jobIds.length > 0
       ? await this.prisma.application.groupBy({
@@ -308,6 +325,7 @@ export class JobsService {
     }
 
     return {
+      nextCursor: rows.length > page.limit ? (jobs.at(-1)?.id ?? null) : null,
       items: jobs.map((job) => ({
         jobId: job.id,
         title: job.title,
@@ -358,6 +376,7 @@ export class JobsService {
       where: { shift: { jobId }, status: "PENDING" },
       orderBy: { id: "desc" },
       include: { shift: { select: { id: true, startsAt: true } } },
+      take: 200,
     });
     const workers = await this.prisma.workerProfile.findMany({
       where: { userId: { in: applications.map((application) => application.workerUserId) } },

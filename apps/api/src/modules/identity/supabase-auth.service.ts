@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { ENV } from "../../common/tokens";
 import type { Env } from "../../config/env";
@@ -15,15 +16,22 @@ export interface SupabaseAuthPort {
 }
 
 /**
+ * How long a verified token is trusted without asking Supabase again. This is
+ * also the longest a revoked session keeps working on an instance.
+ */
+export const TOKEN_CACHE_TTL_MS = 30_000;
+const TOKEN_CACHE_MAX_ENTRIES = 5_000;
+
+/**
  * Verifies access tokens through Supabase's auth server (ADR 0002): the
  * signature is validated server-side with the publishable anon key, then the
- * `aal` claim is read locally for staff MFA enforcement. Local JWKS
- * verification is a later optimization; correctness first, one network call
- * per authenticated request for now.
+ * `aal` claim is read locally for staff MFA enforcement. Successful checks are
+ * cached briefly, keyed by a hash of the token; failures are never cached.
  */
 @Injectable()
 export class SupabaseAuthService implements SupabaseAuthPort {
   private readonly client: SupabaseClient | null;
+  private readonly verified = new Map<string, { identity: SupabaseIdentity; until: number }>();
 
   constructor(@Inject(ENV) env: Env) {
     this.client =
@@ -42,14 +50,27 @@ export class SupabaseAuthService implements SupabaseAuthPort {
     if (this.client === null) {
       return null;
     }
+    const key = createHash("sha256").update(token).digest("base64");
+    const cached = this.verified.get(key);
+    if (cached !== undefined && cached.until > Date.now()) {
+      return cached.identity;
+    }
+    this.verified.delete(key);
     const { data, error } = await this.client.auth.getUser(token);
     if (error !== null || data.user === null) {
       return null;
     }
-    return {
+    const claims = decodeJwtPayload(token);
+    const identity: SupabaseIdentity = {
       id: data.user.id,
       email: data.user.email ?? null,
-      authenticatorLevel: decodeJwtPayload(token)?.aal ?? null,
+      authenticatorLevel: claims?.aal ?? null,
     };
+    if (this.verified.size >= TOKEN_CACHE_MAX_ENTRIES) {
+      this.verified.clear();
+    }
+    const expiresAt = claims?.exp === undefined ? Number.POSITIVE_INFINITY : claims.exp * 1000;
+    this.verified.set(key, { identity, until: Math.min(Date.now() + TOKEN_CACHE_TTL_MS, expiresAt) });
+    return identity;
   }
 }

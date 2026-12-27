@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Public, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import { CurrentIdentity } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
+import { parsePageQuery } from "../../common/page-query";
 import { createJobSchema, jobFeedQuerySchema } from "./jobs.dto";
 import { JobsService } from "./jobs.service";
 
@@ -95,7 +96,7 @@ export class BusinessJobsController {
   }
 
   @Get("jobs/mine")
-  async mine(@CurrentIdentity() identity: AuthIdentity) {
+  async mine(@CurrentIdentity() identity: AuthIdentity, @Query() query: unknown) {
     if (identity.appUser === null) {
       throw new BadRequestException({
         message: "complete your business profile first",
@@ -103,7 +104,7 @@ export class BusinessJobsController {
         statusCode: 400,
       });
     }
-    return this.jobs.myJobs(identity.appUser.id);
+    return this.jobs.myJobs(identity.appUser.id, parsePageQuery(query));
   }
 
   @Get("jobs/:id/applications")

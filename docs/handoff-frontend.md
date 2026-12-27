@@ -36,3 +36,14 @@ pass did not touch those folders. Items are in priority order.
 - `GET /jobs/{id}` ignores `?workerConfirmed=1`. The venue name is always null
   there; confirmed workers get it from `/bookings/mine`.
 - `POST /jobs` rejects a shift that does not end after it starts.
+
+## Added later
+
+- **Attendance approval button (not built).** Businesses no longer need
+  two-factor to approve their own shifts. `GET /jobs/{id}/roster` now returns
+  `attendanceId`, `attendanceStatus` and `attendanceApproved`. Show "Approve"
+  when the status is `COMPLETED` and not yet approved, and call
+  `POST /ops/attendance/{attendanceId}/approve`.
+- `GET /jobs/mine` and `GET /ops/businesses` return 100 items by default, plus
+  `nextCursor`; pass `?cursor=` for the next page.
+- Any request can answer 429 with `code: "RATE_LIMITED"`.

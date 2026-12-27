@@ -29,6 +29,11 @@ const envSchema = z.object({
   // The payout sweep records payouts as SENT but transfers no money, so it
   // stays off unless an operator really pays those records out another way.
   AUTO_PAYOUTS_ENABLED: z.enum(["true", "false"]).optional(),
+  // Flood protection per client address, and how many proxies sit in front.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().optional(),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
+  // Enables GET /internal/tasks/run for schedulers (Vercel Cron sends it).
+  CRON_SECRET: z.string().min(16).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

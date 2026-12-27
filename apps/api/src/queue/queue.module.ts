@@ -1,6 +1,7 @@
 import { Global, Module } from "@nestjs/common";
 import { QueueService, QUEUE_PORT } from "./queue.service";
 import { TaskHandlerRegistry } from "./task-handlers";
+import { TasksController } from "./tasks.controller";
 
 /**
  * The task outbox. Global so any module can inject QUEUE_PORT to enqueue
@@ -9,6 +10,7 @@ import { TaskHandlerRegistry } from "./task-handlers";
  */
 @Global()
 @Module({
+  controllers: [TasksController],
   providers: [
     TaskHandlerRegistry,
     QueueService,

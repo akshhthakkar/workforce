@@ -118,7 +118,7 @@ export class NotificationService {
         shift: { include: { job: { select: { title: true, venueName: true, venueArea: true } } } },
       },
     });
-    if (booking === null || booking.status !== "CONFIRMED") {
+    if (booking === null || booking.status !== "CONFIRMED" || booking.shiftStart <= new Date()) {
       return;
     }
     await this.sendNotification(booking.workerUserId, "SHIFT_REMINDER", {

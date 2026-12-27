@@ -3,6 +3,8 @@ export interface JwtPayload {
   sub?: string;
   /** Authenticator assurance level: "aal1" passwordless, "aal2" with MFA. */
   aal?: string;
+  /** Expiry, seconds since the epoch. */
+  exp?: number;
 }
 
 /**

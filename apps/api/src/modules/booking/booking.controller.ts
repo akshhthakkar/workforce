@@ -199,7 +199,11 @@ export class BusinessBookingsController {
     const bookings = await this.prisma.booking.findMany({
       where: { shift: { jobId }, status: { in: ["CONFIRMED", "CHECKED_IN", "COMPLETED"] } },
       orderBy: { shiftStart: "asc" },
-      include: { shift: { select: { id: true, startsAt: true, checkInCode: true } } },
+      include: {
+        shift: { select: { id: true, startsAt: true, checkInCode: true } },
+        attendance: { select: { id: true, status: true, approvedAt: true } },
+      },
+      take: 1000,
     });
     const workerIds = [...new Set(bookings.map((booking) => booking.workerUserId))];
     const workers = await this.prisma.workerProfile.findMany({
@@ -215,6 +219,9 @@ export class BusinessBookingsController {
         startsAt: booking.shiftStart.toISOString(),
         status: booking.status,
         checkInCode: booking.shift.checkInCode,
+        attendanceId: booking.attendance?.id ?? null,
+        attendanceStatus: booking.attendance?.status ?? null,
+        attendanceApproved: (booking.attendance?.approvedAt ?? null) !== null,
         workerName: workerById.get(booking.workerUserId)?.fullName ?? "unknown",
         workerPhone: workerById.get(booking.workerUserId)?.phone ?? "",
       })),

@@ -1,36 +1,15 @@
 import "reflect-metadata";
-import { existsSync } from "node:fs";
-import path from "node:path";
+// Must come before anything that creates the database client.
+import "./load-env";
 import process from "node:process";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { loadEnv } from "./config/env";
 import { AppModule } from "./app.module";
 import { securityHeaders } from "./common/security-headers";
-
-/**
- * Loads the monorepo root .env when the platform has not injected a real
- * environment. __dirname sits three levels below the repo root in both the
- * src/ and dist/ layouts, so one path covers watch mode and production.
- */
-function loadRootEnvIfPresent(): void {
-  if (process.env.DATABASE_URL) {
-    return;
-  }
-  const rootEnvPath = path.resolve(__dirname, "../../../.env");
-  if (!existsSync(rootEnvPath)) {
-    return;
-  }
-  try {
-    process.loadEnvFile(rootEnvPath);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to parse ${rootEnvPath}: ${reason}`);
-  }
-}
+import { ipRateLimit } from "./common/ip-rate-limit";
 
 async function bootstrap(): Promise<void> {
-  loadRootEnvIfPresent();
   const env = loadEnv(); // fail fast on invalid configuration
 
   // abortOnError: false turns Nest's silent process.exit(1) on fatal boot
@@ -46,6 +25,8 @@ async function bootstrap(): Promise<void> {
     });
     app.disable("x-powered-by");
     app.use(securityHeaders);
+    app.set("trust proxy", env.TRUST_PROXY_HOPS ?? 1);
+    app.use(ipRateLimit(env.RATE_LIMIT_PER_MINUTE ?? 1200));
     app.setGlobalPrefix("api/v1");
     app.enableShutdownHooks();
     await app.listen(env.PORT, "0.0.0.0");

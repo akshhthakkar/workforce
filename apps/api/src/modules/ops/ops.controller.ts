@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
+import { parsePageQuery } from "../../common/page-query";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { CurrentIdentity, RequestId, Roles, StaffOnly } from "../identity/auth.decorators";
 import type { AuthIdentity } from "../identity/auth.types";
@@ -99,12 +100,19 @@ export class OpsController {
   }
 
   @Get("businesses")
-  async listBusinesses(): Promise<{ items: unknown[] }> {
-    const rows = await this.prisma.businessProfile.findMany({
+  async listBusinesses(
+    @Query() query: unknown,
+  ): Promise<{ items: unknown[]; nextCursor: number | null }> {
+    const page = parsePageQuery(query);
+    const found = await this.prisma.businessProfile.findMany({
+      where: page.cursor !== undefined ? { id: { lt: page.cursor } } : {},
+      take: page.limit + 1,
       orderBy: { id: "desc" },
       include: { user: { select: { id: true, email: true } } },
     });
+    const rows = found.slice(0, page.limit);
     return {
+      nextCursor: found.length > page.limit ? (rows.at(-1)?.id ?? null) : null,
       items: rows.map((row) => ({
         userId: row.user.id,
         email: row.user.email,
