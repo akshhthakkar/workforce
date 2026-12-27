@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@workforce/ui";
+import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { ApiError, apiFetch, isStaffRole, type AuthMe } from "@/lib/api";
 
@@ -54,8 +54,6 @@ export default function SignInPage() {
     }
 
     if (me.appUser === null) {
-      // Signed in, no profile yet: businesses onboard here; workers use the
-      // /work app (multi-zone link on the landing page).
       window.location.assign("/business-onboarding");
       return;
     }
@@ -144,7 +142,9 @@ export default function SignInPage() {
       setQrDataUrl(data.totp.qr_code ?? null);
       setSecret(data.totp.secret);
       setPendingFactorId(data.id);
-      setMessage("Scan the code (or type the secret) in your authenticator app, then enter the 6-digit code.");
+      setMessage(
+        "Scan the code (or type the secret) in your authenticator app, then enter the 6-digit code.",
+      );
     } catch (caught) {
       setError(problemMessage(caught, "could not enroll two-factor"));
     } finally {
@@ -175,7 +175,6 @@ export default function SignInPage() {
       if (verifyError !== null) {
         throw verifyError;
       }
-      // Session is now aal2 — staff routes are open.
       window.location.assign(STAFF_PATH);
     } catch (caught) {
       setError(problemMessage(caught, "could not verify the code"));
@@ -192,118 +191,138 @@ export default function SignInPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="text-2xl font-bold">Sign in</h1>
-      <p className="mt-1 text-ink-muted">
-        {stage === "mfa-enroll" || stage === "mfa-challenge"
-          ? "Two-factor authentication for staff accounts."
-          : "For businesses and operations staff."}
-      </p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-12">
+      <div className="mb-6 flex items-center gap-2.5">
+        <a href="/" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
+            W
+          </span>
+          <span className="text-lg font-bold tracking-tight text-ink">Workforce</span>
+        </a>
+      </div>
 
-      <form
-        className="mt-8 flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        {stage === "email" || stage === "code" ? (
-          <>
-            <label className="text-sm font-medium" htmlFor="email">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={stage === "code"}
-            />
-          </>
-        ) : null}
+      <Card>
+        <CardContent className="p-6 sm:p-7">
+          <h1 className="text-xl font-bold tracking-tight text-ink">Sign in</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            {stage === "mfa-enroll" || stage === "mfa-challenge"
+              ? "Two-factor authentication for staff accounts."
+              : "For businesses and operations staff."}
+          </p>
 
-        {stage === "code" ? (
-          <>
-            <label className="text-sm font-medium" htmlFor="code">
-              6-digit code
-            </label>
-            <input
-              id="code"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              required
-              className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base tracking-widest"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </>
-        ) : null}
-
-        {stage === "mfa-enroll" ? (
-          <div className="flex flex-col items-start gap-3">
-            {qrDataUrl !== null ? (
-              <img src={qrDataUrl} alt="TOTP QR code" className="h-48 w-48 rounded-lg bg-white p-2" />
+          <form
+            className="mt-6 flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit();
+            }}
+          >
+            {stage === "email" || stage === "code" ? (
+              <FormField label="Email" htmlFor="email">
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  disabled={stage === "code"}
+                />
+              </FormField>
             ) : null}
-            {secret !== null ? (
-              <p className="break-all rounded-lg bg-white p-2 text-xs">
-                Secret: <code>{secret}</code>
-              </p>
+
+            {stage === "code" ? (
+              <FormField label="6-digit code" htmlFor="code">
+                <Input
+                  id="code"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  required
+                  placeholder="000000"
+                  className="tracking-widest"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </FormField>
             ) : null}
-          </div>
-        ) : null}
 
-        {stage === "mfa-enroll" || stage === "mfa-challenge" ? (
-          <>
-            <label className="text-sm font-medium" htmlFor="mfa-code">
-              Authenticator code
-            </label>
-            <input
-              id="mfa-code"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              required
-              className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base tracking-widest"
-              value={mfaCode}
-              onChange={(event) => setMfaCode(event.target.value)}
-            />
-          </>
-        ) : null}
+            {stage === "mfa-enroll" ? (
+              <div className="flex flex-col items-start gap-3 rounded-lg border border-stroke bg-surface p-3">
+                {qrDataUrl !== null ? (
+                  <img
+                    src={qrDataUrl}
+                    alt="TOTP QR code"
+                    className="h-44 w-44 rounded-lg border border-stroke bg-white p-2"
+                  />
+                ) : null}
+                {secret !== null ? (
+                  <p className="break-all rounded-md bg-white px-2.5 py-1.5 text-xs text-ink-muted">
+                    Secret: <code className="font-mono text-ink">{secret}</code>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
-        <Button type="submit" disabled={busy}>
-          {stage === "email"
-            ? "Email me a code"
-            : stage === "code"
-              ? "Verify and continue"
-              : stage === "mfa-enroll"
-                ? "I've added the authenticator"
-                : "Verify and open console"}
-        </Button>
-      </form>
+            {stage === "mfa-enroll" || stage === "mfa-challenge" ? (
+              <FormField label="Authenticator code" htmlFor="mfa-code">
+                <Input
+                  id="mfa-code"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  required
+                  placeholder="000000"
+                  className="tracking-widest"
+                  value={mfaCode}
+                  onChange={(event) => setMfaCode(event.target.value)}
+                />
+              </FormField>
+            ) : null}
 
-      {stage === "email" || stage === "code" ? (
-        <>
-          <div className="my-4 flex items-center gap-3 text-xs text-ink-muted">
-            <span className="h-px flex-1 bg-brand/10" />
-            or
-            <span className="h-px flex-1 bg-brand/10" />
-          </div>
-          <Button variant="outline" onClick={() => void signInWithGoogle()} disabled={busy}>
-            Continue with Google
-          </Button>
-        </>
-      ) : null}
+            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+              {stage === "email"
+                ? "Email me a code"
+                : stage === "code"
+                  ? "Verify and continue"
+                  : stage === "mfa-enroll"
+                    ? "I've added the authenticator"
+                    : "Verify and open console"}
+            </Button>
+          </form>
 
-      {message !== null ? <p className="mt-4 text-sm text-brand">{message}</p> : null}
-      {error !== null ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+          {stage === "email" || stage === "code" ? (
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-ink-muted">
+                <span className="h-px flex-1 bg-stroke" />
+                or
+                <span className="h-px flex-1 bg-stroke" />
+              </div>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full"
+                onClick={() => void signInWithGoogle()}
+                disabled={busy}
+              >
+                Continue with Google
+              </Button>
+            </>
+          ) : null}
+
+          {message !== null ? (
+            <Alert variant="info" className="mt-4">
+              {message}
+            </Alert>
+          ) : null}
+          {error !== null ? (
+            <Alert variant="danger" className="mt-4">
+              {error}
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
     </main>
   );
 }

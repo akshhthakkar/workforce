@@ -10,18 +10,29 @@ import type { NextConfig } from "next";
  * Targets come from this project's environment so previews work too; with no
  * env vars (plain local dev) no rewrites are added and the apps run apart.
  */
+function normalizeOrigin(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed.replace(/\/+$/, "") : undefined;
+}
+
 function zoneRewrites(): Array<{ source: string; destination: string }> {
   const rewrites: Array<{ source: string; destination: string }> = [];
+  const apiUrl = normalizeOrigin(process.env.API_URL);
+  const workerUrl = normalizeOrigin(process.env.WORKER_URL);
 
-  if (process.env.API_URL) {
-    rewrites.push({ source: "/api/:path*", destination: `${process.env.API_URL}/api/:path*` });
+  if (apiUrl) {
+    rewrites.push({ source: "/api/:path*", destination: `${apiUrl}/api/:path*` });
+  } else if (process.env.VERCEL === "1") {
+    process.stderr.write("[web] API_URL is not set — /api/* rewrites are disabled.\n");
   }
 
-  if (process.env.WORKER_URL) {
+  if (workerUrl) {
     rewrites.push(
-      { source: "/work", destination: `${process.env.WORKER_URL}/work` },
-      { source: "/work/:path*", destination: `${process.env.WORKER_URL}/work/:path*` },
+      { source: "/work", destination: `${workerUrl}/work` },
+      { source: "/work/:path*", destination: `${workerUrl}/work/:path*` },
     );
+  } else if (process.env.VERCEL === "1") {
+    process.stderr.write("[web] WORKER_URL is not set — /work rewrites are disabled.\n");
   }
 
   return rewrites;
@@ -32,6 +43,18 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@workforce/ui"],
   async rewrites() {
     return zoneRewrites();
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
   },
 };
 

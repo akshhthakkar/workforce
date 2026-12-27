@@ -1,16 +1,30 @@
 /*
- * Workforce brand tokens — Tailwind CSS v4 theme variables.
+ * Workforce brand & UI tokens — Tailwind CSS v4 theme variables.
  * Deep indigo = trust · marigold = action · warm off-white = surface.
- * Noto Sans covers English, Gujarati and Hindi (Stage 1 wires the full set).
+ * Extended with NextAdmin-inspired semantic surface, border, and status tokens.
  * Apps import this file from their globals.css: @import "@workforce/ui/styles/tokens.css";
  */
 
 @theme {
   --color-brand: #1e2a78;
+  --color-brand-soft: #eef0fb;
   --color-action: #ffb000;
   --color-action-foreground: #241a00;
   --color-surface: #faf8f3;
+  --color-surface-muted: #f2efe7;
+  --color-card: #ffffff;
+  --color-stroke: #e3dfd4;
   --color-ink: #1c1e2b;
   --color-ink-muted: #5b5f70;
-  --font-sans: var(--font-noto-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+
+  --font-sans: var(--font-noto-sans), var(--font-noto-sans-gujarati), ui-sans-serif, system-ui, sans-serif;
 }

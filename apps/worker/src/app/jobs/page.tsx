@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Badge, Button, Card, CardContent, EmptyState, Input, Select } from "@workforce/ui";
+import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
 import { apiFetch } from "@/lib/api";
 
 type FeedItem = {
@@ -37,8 +39,12 @@ export default function JobsPage() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [geoNote, setGeoNote] = useState<string | null>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setError(null);
     try {
       const params = new URLSearchParams({ limit: "25" });
@@ -50,15 +56,19 @@ export default function JobsPage() {
         params.set("lat", String(coords.lat));
         params.set("lng", String(coords.lng));
       }
-      const result = await apiFetch<FeedPage>(`/jobs/feed?${params.toString()}`);
+      const result = await apiFetch<FeedPage>(`/jobs/feed?${params.toString()}`, {
+        signal: controller.signal,
+      });
       setPage(result);
     } catch (caught) {
+      if (caught instanceof Error && caught.name === "AbortError") {
+        return;
+      }
       setError(caught instanceof Error ? caught.message : "could not load jobs");
     }
   }, [from, withinMeters, coords]);
 
   useEffect(() => {
-    // 300 ms debounce per the plan: typing and filter changes fetch once.
     if (debounce.current !== null) {
       clearTimeout(debounce.current);
     }
@@ -69,6 +79,7 @@ export default function JobsPage() {
       if (debounce.current !== null) {
         clearTimeout(debounce.current);
       }
+      abortRef.current?.abort();
     };
   }, [load]);
 
@@ -91,101 +102,104 @@ export default function JobsPage() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-md px-4 pb-24 pt-6">
-      <h1 className="text-2xl font-bold">Jobs near you</h1>
+    <div className="min-h-dvh bg-surface pb-24">
+      <WorkerHeader title="Jobs near you" />
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-        <input
-          type="date"
-          aria-label="From date"
-          className="h-10 rounded-lg border border-brand/20 bg-white px-2 text-sm"
-          value={from}
-          onChange={(event) => setFrom(event.target.value)}
-        />
-        <select
-          aria-label="Distance"
-          className="h-10 rounded-lg border border-brand/20 bg-white px-2 text-sm disabled:opacity-50"
-          value={withinMeters}
-          disabled={coords === null}
-          onChange={(event) => setWithinMeters(Number(event.target.value))}
-        >
-          {DISTANCE_CHOICES.map((meters) => (
-            <option key={meters} value={meters}>
-              within {(meters / 1000).toFixed(0)} km
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={`h-10 rounded-lg px-3 text-sm font-medium ${
-            coords !== null ? "bg-brand/10 text-brand" : "border border-brand text-brand"
-          }`}
-          onClick={enableLocation}
-        >
-          {coords !== null ? "📍 On" : "Use my location"}
-        </button>
-        {(coords !== null || from.length > 0) && (
-          <button
-            type="button"
-            className="text-sm text-ink-muted underline"
-            onClick={() => {
-              setCoords(null);
-              setFrom("");
-              setGeoNote(null);
-            }}
-          >
-            Reset
-          </button>
-        )}
-      </div>
-      {geoNote !== null ? <p className="mt-2 text-xs text-ink-muted">{geoNote}</p> : null}
-
-      {error !== null ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-
-      {page === null ? (
-        <p className="mt-8 text-sm text-ink-muted">Loading…</p>
-      ) : page.items.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-brand/15 bg-white p-4 text-sm text-ink-muted">
-          No open shifts{coords !== null ? " within this distance" : ""} right now. Try a wider
-          radius or check back soon.
-        </div>
-      ) : (
-        <ul className="mt-6 flex flex-col gap-3">
-          {page.items.map((job) => (
-            <li key={job.jobId}>
-              <a
-                href={`/work/jobs/${job.jobId}`}
-                className="block rounded-xl border border-brand/15 bg-white p-4 transition-colors hover:border-brand/40"
+      <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-5">
+        <Card>
+          <CardContent className="space-y-3 p-3.5">
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="date"
+                aria-label="From date"
+                className="h-9 text-xs"
+                value={from}
+                onChange={(event) => setFrom(event.target.value)}
+              />
+              <Select
+                aria-label="Distance"
+                className="h-9 text-xs"
+                value={withinMeters}
+                disabled={coords === null}
+                onChange={(event) => setWithinMeters(Number(event.target.value))}
               >
-                <p className="font-semibold">{job.title}</p>
-                <p className="mt-1 text-sm text-ink-muted">{job.venueArea}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
-                  <span className="font-medium text-brand">₹{job.payRupeesPerHour}/hr</span>
-                  <span className="text-ink-muted">{formatWhen(job.nextStart)}</span>
-                  <span className="text-ink-muted">{job.openSlots} open</span>
-                </div>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+                {DISTANCE_CHOICES.map((meters) => (
+                  <option key={meters} value={meters}>
+                    Within {(meters / 1000).toFixed(0)} km
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant={coords !== null ? "subtle" : "outline"}
+                onClick={enableLocation}
+              >
+                {coords !== null ? "Location on" : "Use my location"}
+              </Button>
+              {coords !== null || from.length > 0 ? (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-ink-muted hover:text-brand hover:underline"
+                  onClick={() => {
+                    setCoords(null);
+                    setFrom("");
+                    setGeoNote(null);
+                  }}
+                >
+                  Reset filters
+                </button>
+              ) : null}
+            </div>
+            {geoNote !== null ? <p className="text-xs text-ink-muted">{geoNote}</p> : null}
+          </CardContent>
+        </Card>
 
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md justify-around border-t border-brand/10 bg-white py-3"
-      >
-        <a href="/work/jobs" className="text-sm font-medium text-brand">
-          Jobs
-        </a>
-        <a href="/work/shifts" className="text-sm text-ink-muted">
-          My shifts
-        </a>
-        <span className="text-sm text-ink-muted">Money</span>
-      </nav>
-    </main>
+        {error !== null ? <Alert variant="danger">{error}</Alert> : null}
+
+        {page === null ? (
+          <Card>
+            <CardContent className="py-8 text-center text-sm text-ink-muted">
+              Loading jobs…
+            </CardContent>
+          </Card>
+        ) : page.items.length === 0 ? (
+          <EmptyState
+            title="No open shifts right now"
+            description={
+              coords !== null
+                ? "Try a wider distance radius or check back soon."
+                : "Check back soon for new shifts."
+            }
+          />
+        ) : (
+          <div className="space-y-3">
+            {page.items.map((job) => (
+              <a key={job.jobId} href={`/work/jobs/${job.jobId}`} className="block">
+                <Card className="transition-all hover:border-brand/40 hover:shadow-sm">
+                  <CardContent className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-ink">{job.title}</p>
+                      <Badge variant="brand">₹{job.payRupeesPerHour}/hr</Badge>
+                    </div>
+                    <p className="text-sm text-ink-muted">{job.venueArea}</p>
+                    <div className="flex items-center justify-between pt-1 text-xs text-ink-muted">
+                      <span>{formatWhen(job.nextStart)}</span>
+                      <Badge variant="success" dot>
+                        {job.openSlots} open
+                      </Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              </a>
+            ))}
+          </div>
+        )}
+      </main>
+
+      <WorkerBottomNav active="jobs" />
+    </div>
   );
 }

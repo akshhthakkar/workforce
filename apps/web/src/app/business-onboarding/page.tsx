@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@workforce/ui";
+import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { ApiError, apiFetch, type AuthMe } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
@@ -47,71 +47,76 @@ export default function BusinessOnboardingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="text-2xl font-bold">Set up your business</h1>
-      <p className="mt-1 text-ink-muted">
-        Post shifts and find verified people. Our team verifies businesses before listings go live.
-      </p>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-12">
+      <div className="mb-6 flex items-center gap-2.5">
+        <a href="/" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
+            W
+          </span>
+          <span className="text-lg font-bold tracking-tight text-ink">Workforce</span>
+        </a>
+      </div>
 
-      <form
-        className="mt-8 flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <div>
-          <label className="text-sm font-medium" htmlFor="company">
-            Company name
-          </label>
-          <input
-            id="company"
-            required
-            minLength={2}
-            className="mt-1 h-11 w-full rounded-lg border border-brand/20 bg-white px-3 text-base"
-            value={companyName}
-            onChange={(event) => setCompanyName(event.target.value)}
-          />
-        </div>
+      <Card>
+        <CardContent className="p-6 sm:p-7">
+          <h1 className="text-xl font-bold tracking-tight text-ink">Set up your business</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Post shifts and find verified people. Our team verifies businesses before listings go
+            live.
+          </p>
 
-        <div>
-          <label className="text-sm font-medium" htmlFor="contact">
-            Contact person
-          </label>
-          <input
-            id="contact"
-            required
-            minLength={2}
-            className="mt-1 h-11 w-full rounded-lg border border-brand/20 bg-white px-3 text-base"
-            value={contactName}
-            onChange={(event) => setContactName(event.target.value)}
-          />
-        </div>
+          <form
+            className="mt-6 flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            <FormField label="Company name" htmlFor="company">
+              <Input
+                id="company"
+                required
+                minLength={2}
+                placeholder="e.g. Rajwadu Events"
+                value={companyName}
+                onChange={(event) => setCompanyName(event.target.value)}
+              />
+            </FormField>
 
-        <div>
-          <label className="text-sm font-medium" htmlFor="phone">
-            Phone number
-          </label>
-          <input
-            id="phone"
-            required
-            inputMode="tel"
-            className="mt-1 h-11 w-full rounded-lg border border-brand/20 bg-white px-3 text-base"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        </div>
+            <FormField label="Contact person" htmlFor="contact">
+              <Input
+                id="contact"
+                required
+                minLength={2}
+                placeholder="Full name"
+                value={contactName}
+                onChange={(event) => setContactName(event.target.value)}
+              />
+            </FormField>
 
-        <Button type="submit" variant="action" disabled={busy}>
-          {busy ? "Saving…" : "Create business account"}
-        </Button>
-      </form>
+            <FormField label="Phone number" htmlFor="phone">
+              <Input
+                id="phone"
+                required
+                inputMode="tel"
+                placeholder="+91 98765 43210"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+              />
+            </FormField>
 
-      {error !== null ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+            <Button type="submit" variant="action" size="lg" className="mt-1 w-full" disabled={busy}>
+              {busy ? "Saving…" : "Create business account"}
+            </Button>
+          </form>
+
+          {error !== null ? (
+            <Alert variant="danger" className="mt-4">
+              {error}
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
     </main>
   );
 }

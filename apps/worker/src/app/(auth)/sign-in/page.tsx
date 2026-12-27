@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@workforce/ui";
+import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { ApiError, apiFetch, type AuthMe } from "@/lib/api";
 
 /**
- * Stage 1 sign-in (ADR 0002): email OTP and Google. No SMS. Staff accounts
- * additionally complete TOTP in the Supabase flow (aal2) before ops access.
+ * Stage 1 sign-in (ADR 0002): email OTP and Google. No SMS.
  */
 export default function SignInPage() {
   const [email, setEmail] = useState("");
@@ -50,7 +49,6 @@ export default function SignInPage() {
       if (verifyError !== null) {
         throw verifyError;
       }
-      // Where to next: complete signup, or home for returning users.
       const me = await apiFetch<AuthMe>("/auth/me");
       window.location.assign(me.appUser === null ? "/work/onboarding" : "/work");
     } catch (caught) {
@@ -82,69 +80,89 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4">
-      <h1 className="text-2xl font-bold">Sign in</h1>
-      <p className="mt-1 text-ink-muted">Get job alerts and book shifts near you.</p>
-
-      <form
-        className="mt-8 flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void (stage === "email" ? requestCode() : verifyCode());
-        }}
-      >
-        <label className="text-sm font-medium" htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          disabled={stage === "code"}
-        />
-
-        {stage === "code" ? (
-          <>
-            <label className="text-sm font-medium" htmlFor="code">
-              6-digit code
-            </label>
-            <input
-              id="code"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              required
-              className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base tracking-widest"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </>
-        ) : null}
-
-        <Button type="submit" disabled={busy}>
-          {stage === "email" ? "Email me a code" : "Verify and continue"}
-        </Button>
-      </form>
-
-      <div className="my-4 flex items-center gap-3 text-xs text-ink-muted">
-        <span className="h-px flex-1 bg-brand/10" />
-        or
-        <span className="h-px flex-1 bg-brand/10" />
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
+      <div className="mb-6 flex items-center gap-2.5">
+        <a href="/work" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
+            W
+          </span>
+          <span className="text-lg font-bold tracking-tight text-ink">Workforce Jobs</span>
+        </a>
       </div>
-      <Button variant="outline" onClick={() => void signInWithGoogle()} disabled={busy}>
-        Continue with Google
-      </Button>
 
-      {message !== null ? <p className="mt-4 text-sm text-brand">{message}</p> : null}
-      {error !== null ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+      <Card>
+        <CardContent className="p-6">
+          <h1 className="text-xl font-bold tracking-tight text-ink">Sign in</h1>
+          <p className="mt-1 text-sm text-ink-muted">Get job alerts and book shifts near you.</p>
+
+          <form
+            className="mt-6 flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void (stage === "email" ? requestCode() : verifyCode());
+            }}
+          >
+            <FormField label="Email" htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                disabled={stage === "code"}
+              />
+            </FormField>
+
+            {stage === "code" ? (
+              <FormField label="6-digit code" htmlFor="code">
+                <Input
+                  id="code"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  required
+                  placeholder="000000"
+                  className="tracking-widest"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </FormField>
+            ) : null}
+
+            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+              {stage === "email" ? "Email me a code" : "Verify and continue"}
+            </Button>
+          </form>
+
+          <div className="my-5 flex items-center gap-3 text-xs text-ink-muted">
+            <span className="h-px flex-1 bg-stroke" />
+            or
+            <span className="h-px flex-1 bg-stroke" />
+          </div>
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full"
+            onClick={() => void signInWithGoogle()}
+            disabled={busy}
+          >
+            Continue with Google
+          </Button>
+
+          {message !== null ? (
+            <Alert variant="info" className="mt-4">
+              {message}
+            </Alert>
+          ) : null}
+          {error !== null ? (
+            <Alert variant="danger" className="mt-4">
+              {error}
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
     </main>
   );
 }

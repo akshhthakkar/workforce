@@ -1,4 +1,4 @@
-import { Button } from "@workforce/ui";
+import { buttonVariants } from "@workforce/ui";
 
 /**
  * The full landing page per the plan's structure table (plan v2):
@@ -66,19 +66,25 @@ export default function HomePage() {
             work when you want it. Clear pay, on time.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a href="/sign-in">
-              <Button variant="action" size="lg" className="shadow-lg shadow-black/20">
-                I need staff
-              </Button>
+            <a
+              href="/sign-in"
+              className={buttonVariants({
+                variant: "action",
+                size: "lg",
+                className: "shadow-lg shadow-black/20",
+              })}
+            >
+              I need staff
             </a>
-            <a href="/work">
-              <Button
-                size="lg"
-                className="border-white/30 bg-transparent text-white hover:bg-white/10"
-                variant="outline"
-              >
-                I want work
-              </Button>
+            <a
+              href="/work"
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white",
+              })}
+            >
+              I want work
             </a>
           </div>
           <p className="mt-4 text-xs text-white/50">
@@ -170,8 +176,11 @@ export default function HomePage() {
               Post the job, review applicants, build your roster. You pick exactly who works
               each shift.
             </p>
-            <a href="/sign-in" className="mt-6 inline-block">
-              <Button variant="outline">Post a job</Button>
+            <a
+              href="/sign-in"
+              className={buttonVariants({ variant: "outline", className: "mt-6" })}
+            >
+              Post a job
             </a>
           </div>
           <div className="rounded-2xl border-2 border-action/50 bg-white p-8 text-center shadow-lg shadow-action/10">
@@ -183,8 +192,11 @@ export default function HomePage() {
               Tell us what you need. Our team finds, schedules and replaces the workers.
               You just confirm attendance.
             </p>
-            <a href="/sign-in" className="mt-6 inline-block">
-              <Button variant="action">Arrange it for me</Button>
+            <a
+              href="/sign-in"
+              className={buttonVariants({ variant: "action", className: "mt-6" })}
+            >
+              Arrange it for me
             </a>
           </div>
         </div>
@@ -319,19 +331,25 @@ export default function HomePage() {
             Post a job in two minutes, or tell us what you need and we'll arrange everything.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href="/sign-in">
-              <Button variant="action" size="lg" className="shadow-lg shadow-black/20">
-                I need staff
-              </Button>
+            <a
+              href="/sign-in"
+              className={buttonVariants({
+                variant: "action",
+                size: "lg",
+                className: "shadow-lg shadow-black/20",
+              })}
+            >
+              I need staff
             </a>
-            <a href="/work">
-              <Button
-                size="lg"
-                className="border-white/30 bg-transparent text-white hover:bg-white/10"
-                variant="outline"
-              >
-                I want work
-              </Button>
+            <a
+              href="/work"
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white",
+              })}
+            >
+              I want work
             </a>
           </div>
           <a

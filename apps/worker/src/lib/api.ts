@@ -33,7 +33,12 @@ function isProblem(value: unknown): value is ProblemDetails {
 
 export async function apiFetch<T>(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<T> {
   const { getSupabaseClient } = await import("./supabase-client");
   const session = await getSupabaseClient().auth.getSession();
@@ -44,7 +49,9 @@ export async function apiFetch<T>(
     headers: {
       "Content-Type": "application/json",
       ...(token !== null ? { Authorization: `Bearer ${token}` } : {}),
+      ...init.headers,
     },
+    ...(init.signal !== undefined ? { signal: init.signal } : {}),
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
 

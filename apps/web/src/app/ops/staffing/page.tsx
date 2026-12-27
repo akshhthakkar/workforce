@@ -1,7 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@workforce/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  PageHeader,
+  StatCard,
+} from "@workforce/ui";
 import { ApiError, apiFetch } from "@/lib/api";
 
 type OpsStaffingOrder = {
@@ -23,7 +36,7 @@ const rupees = (value: number): string => `₹${value.toLocaleString("en-IN")}`;
 /**
  * The ops staffing queue (plan v2 Stage 4): quote requested orders, watch
  * quoted ones for the business decision, and see the job each approved
- * order generated. Replacements run from /ops/today via the backup pool.
+ * order generated.
  */
 export default function OpsStaffingPage() {
   const [orders, setOrders] = useState<OpsStaffingOrder[] | null>(null);
@@ -89,106 +102,158 @@ export default function OpsStaffingPage() {
   const approved = orders?.filter((order) => order.status === "APPROVED") ?? [];
 
   return (
-    <div>
-      <h1 className="text-xl font-bold">Staffing queue</h1>
-      <p className="mt-1 text-sm text-ink-muted">
-        Managed staffing requests — quote them, then the business approves or rejects.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Operations"
+        title="Staffing queue"
+        description="Managed staffing requests — quote them, then the business approves or rejects."
+      />
 
-      {message !== null ? <p className="mt-3 text-sm text-brand">{message}</p> : null}
-      {error !== null ? (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+      {message !== null ? <Alert variant="success">{message}</Alert> : null}
+      {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
       {orders === null ? (
-        <p className="mt-6 text-sm text-ink-muted">Loading…</p>
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-ink-muted">
+            Loading staffing queue…
+          </CardContent>
+        </Card>
       ) : (
         <>
-          <h2 className="mt-6 font-semibold">Needs a quote ({requested.length})</h2>
-          {requested.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-muted">Nothing waiting on a quote.</p>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-3">
-              {requested.map((order) => (
-                <li
-                  key={order.orderId}
-                  className="rounded-xl border border-brand/15 bg-white p-4 text-sm"
-                >
-                  <p className="font-semibold">{order.title}</p>
-                  <p className="text-ink-muted">
-                    {order.venueArea} · {order.slotsTotal} worker
-                    {order.slotsTotal > 1 ? "s" : ""} · {order.days} day
-                    {order.days > 1 ? "s" : ""} · {order.shiftsPerDay} shift
-                    {order.shiftsPerDay > 1 ? "s" : ""}/day ·{" "}
-                    {rupees(order.payRupeesPerHour)}/hr
-                  </p>
-                  <form
-                    className="mt-3 flex flex-wrap items-center gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void submitQuote(order.orderId);
-                    }}
-                  >
-                    <label className="sr-only" htmlFor={`quote-${order.orderId}`}>
-                      Quoted rupees for {order.title}
-                    </label>
-                    <input
-                      id={`quote-${order.orderId}`}
-                      required
-                      inputMode="numeric"
-                      placeholder="Quoted amount (₹)"
-                      className="h-9 rounded-lg border border-brand/20 px-3 text-sm"
-                      value={quotes[order.orderId] ?? ""}
-                      onChange={(event) =>
-                        setQuotes((current) => ({
-                          ...current,
-                          [order.orderId]: event.target.value,
-                        }))
-                      }
-                    />
-                    <Button type="submit" size="sm" disabled={busyOrderId === order.orderId}>
-                      {busyOrderId === order.orderId ? "Sending…" : "Send quote"}
-                    </Button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Needs a Quote"
+              value={requested.length}
+              badge={<Badge variant={requested.length > 0 ? "warning" : "neutral"}>Pending</Badge>}
+            />
+            <StatCard
+              label="Awaiting Approval"
+              value={quoted.length}
+              badge={<Badge variant="info">Quoted</Badge>}
+            />
+            <StatCard
+              label="Approved Orders"
+              value={approved.length}
+              badge={<Badge variant="success">Active</Badge>}
+            />
+          </div>
 
-          <h2 className="mt-8 font-semibold">Awaiting business approval ({quoted.length})</h2>
-          {quoted.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-muted">No quotes pending a decision.</p>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-2">
-              {quoted.map((order) => (
-                <li key={order.orderId} className="rounded-xl border border-brand/15 bg-white p-3 text-sm">
-                  <span className="font-semibold">{order.title}</span> · {order.venueArea} ·{" "}
-                  {order.slotsTotal} worker{order.slotsTotal > 1 ? "s" : ""} ·{" "}
-                  <span className="font-semibold">
-                    {order.quotedRupees !== null ? rupees(order.quotedRupees) : "—"}
-                  </span>{" "}
-                  quoted
-                </li>
-              ))}
-            </ul>
-          )}
+          <Card>
+            <CardHeader>
+              <CardTitle>Needs a quote ({requested.length})</CardTitle>
+              <CardDescription>Send a total price quote in whole rupees.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {requested.length === 0 ? (
+                <EmptyState title="Nothing waiting on a quote" />
+              ) : (
+                <ul className="divide-y divide-stroke">
+                  {requested.map((order) => (
+                    <li key={order.orderId} className="py-4 first:pt-0 last:pb-0 text-sm">
+                      <p className="font-semibold text-ink">{order.title}</p>
+                      <p className="mt-0.5 text-ink-muted">
+                        {order.venueArea} · {order.slotsTotal} worker
+                        {order.slotsTotal > 1 ? "s" : ""} · {order.days} day
+                        {order.days > 1 ? "s" : ""} · {order.shiftsPerDay} shift
+                        {order.shiftsPerDay > 1 ? "s" : ""}/day · {rupees(order.payRupeesPerHour)}/hr
+                      </p>
+                      <form
+                        className="mt-3 flex flex-wrap items-center gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void submitQuote(order.orderId);
+                        }}
+                      >
+                        <label className="sr-only" htmlFor={`quote-${order.orderId}`}>
+                          Quoted rupees for {order.title}
+                        </label>
+                        <Input
+                          id={`quote-${order.orderId}`}
+                          required
+                          inputMode="numeric"
+                          placeholder="Quoted amount (₹)"
+                          className="h-9 w-48"
+                          value={quotes[order.orderId] ?? ""}
+                          onChange={(event) =>
+                            setQuotes((current) => ({
+                              ...current,
+                              [order.orderId]: event.target.value,
+                            }))
+                          }
+                        />
+                        <Button type="submit" size="sm" disabled={busyOrderId === order.orderId}>
+                          {busyOrderId === order.orderId ? "Sending…" : "Send quote"}
+                        </Button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
-          <h2 className="mt-8 font-semibold">Approved ({approved.length})</h2>
-          {approved.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-muted">No approved orders yet.</p>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-2">
-              {approved.map((order) => (
-                <li key={order.orderId} className="rounded-xl border border-brand/15 bg-white p-3 text-sm">
-                  <span className="font-semibold">{order.title}</span> · {order.venueArea} ·{" "}
-                  {order.quotedRupees !== null ? rupees(order.quotedRupees) : "—"} · job #
-                  {order.jobId ?? "—"}
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Awaiting business approval ({quoted.length})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {quoted.length === 0 ? (
+                  <p className="text-sm text-ink-muted">No quotes pending a decision.</p>
+                ) : (
+                  <ul className="divide-y divide-stroke text-sm">
+                    {quoted.map((order) => (
+                      <li
+                        key={order.orderId}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div>
+                          <p className="font-semibold text-ink">{order.title}</p>
+                          <p className="text-ink-muted">
+                            {order.venueArea} · {order.slotsTotal} worker
+                            {order.slotsTotal > 1 ? "s" : ""}
+                          </p>
+                        </div>
+                        <Badge variant="info">
+                          {order.quotedRupees !== null ? rupees(order.quotedRupees) : "—"}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Approved ({approved.length})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {approved.length === 0 ? (
+                  <p className="text-sm text-ink-muted">No approved orders yet.</p>
+                ) : (
+                  <ul className="divide-y divide-stroke text-sm">
+                    {approved.map((order) => (
+                      <li
+                        key={order.orderId}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div>
+                          <p className="font-semibold text-ink">{order.title}</p>
+                          <p className="text-ink-muted">
+                            {order.venueArea} · Job #{order.jobId ?? "—"}
+                          </p>
+                        </div>
+                        <Badge variant="success">
+                          {order.quotedRupees !== null ? rupees(order.quotedRupees) : "—"}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </>
       )}
     </div>

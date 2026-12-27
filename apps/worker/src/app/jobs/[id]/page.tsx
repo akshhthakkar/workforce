@@ -1,7 +1,8 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import { Button } from "@workforce/ui";
+import { use, useEffect, useRef, useState } from "react";
+import { Alert, Badge, Button, Card, CardContent } from "@workforce/ui";
+import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
 import { ApiError, apiFetch } from "@/lib/api";
 
 type JobDetail = {
@@ -37,11 +38,14 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyShiftId, setBusyShiftId] = useState<number | null>(null);
+  const idempotencyKeysRef = useRef<Map<number, string>>(new Map());
 
   useEffect(() => {
     apiFetch<JobDetail>(`/jobs/${id}`)
       .then(setJob)
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "could not load the job"));
+      .catch((caught: unknown) =>
+        setError(caught instanceof Error ? caught.message : "could not load the job"),
+      );
   }, [id]);
 
   function handleApiError(caught: unknown, fallback: string): void {
@@ -64,11 +68,18 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     setBusyShiftId(shiftId);
     setError(null);
     setMessage(null);
+    let key = idempotencyKeysRef.current.get(shiftId);
+    if (key === undefined) {
+      key = crypto.randomUUID();
+      idempotencyKeysRef.current.set(shiftId, key);
+    }
     try {
       await apiFetch("/bookings/instant", {
         method: "POST",
+        headers: { "Idempotency-Key": key },
         body: { shiftId },
       });
+      idempotencyKeysRef.current.delete(shiftId);
       setMessage("You're booked. See it under My shifts.");
     } catch (caught) {
       handleApiError(caught, "could not book this shift");
@@ -92,82 +103,91 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-md px-4 pb-24 pt-6">
-      <a href="/work/jobs" className="text-sm text-ink-muted">
-        ← Back to jobs
-      </a>
+    <div className="min-h-dvh bg-surface pb-24">
+      <WorkerHeader title="Shift details" backHref="/work/jobs" />
 
-      {error !== null ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {message !== null ? (
-        <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{message}</p>
-      ) : null}
+      <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-5">
+        {error !== null ? <Alert variant="danger">{error}</Alert> : null}
+        {message !== null ? <Alert variant="success">{message}</Alert> : null}
 
-      {job === null ? (
-        <p className="mt-8 text-sm text-ink-muted">Loading…</p>
-      ) : (
-        <div className="mt-4">
-          <h1 className="text-2xl font-bold">{job.title}</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {job.venueArea}
-            {job.venueName !== null ? ` · ${job.venueName}` : " · exact venue after confirmation"}
-          </p>
-          <p className="mt-2 font-medium text-brand">₹{job.payRupeesPerHour}/hr</p>
-          <p className="mt-4 text-sm leading-relaxed text-ink">{job.description}</p>
-
-          <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-ink-muted">Shifts</h2>
-          <ul className="mt-3 flex flex-col gap-3">
-            {job.shifts.map((shift) => (
-              <li key={shift.shiftId} className="rounded-xl border border-brand/15 bg-white p-4">
-                <p className="text-sm font-medium">
-                  {formatWhen(shift.startsAt)} → {new Date(shift.endsAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+        {job === null ? (
+          <Card>
+            <CardContent className="py-8 text-center text-sm text-ink-muted">
+              Loading job details…
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-5">
+            <Card>
+              <CardContent className="space-y-3 p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <h1 className="text-xl font-bold tracking-tight text-ink">{job.title}</h1>
+                  <Badge variant="brand">₹{job.payRupeesPerHour}/hr</Badge>
+                </div>
+                <p className="text-sm text-ink-muted">
+                  {job.venueArea}
+                  {job.venueName !== null
+                    ? ` · ${job.venueName}`
+                    : " · exact venue after confirmation"}
                 </p>
-                <p className="mt-1 text-sm text-ink-muted">
-                  {shift.openSlots > 0
-                    ? `${shift.openSlots} open · earn ₹${shift.earningsRupees ?? "—"}`
-                    : "full"}
-                </p>
-                {shift.openSlots > 0 ? (
-                  <div className="mt-3 flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="action"
-                      disabled={busyShiftId === shift.shiftId}
-                      onClick={() => void instantBook(shift.shiftId)}
-                    >
-                      Book instantly
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busyShiftId === shift.shiftId}
-                      onClick={() => void apply(shift.shiftId)}
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                <p className="text-sm leading-relaxed text-ink">{job.description}</p>
+              </CardContent>
+            </Card>
 
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md justify-around border-t border-brand/10 bg-white py-3"
-      >
-        <a href="/work/jobs" className="text-sm font-medium text-brand">
-          Jobs
-        </a>
-        <a href="/work/shifts" className="text-sm text-ink-muted">
-          My shifts
-        </a>
-        <span className="text-sm text-ink-muted">Money</span>
-      </nav>
-    </main>
+            <div className="space-y-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Available shifts
+              </h2>
+              {job.shifts.map((shift) => (
+                <Card key={shift.shiftId}>
+                  <CardContent className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-ink">
+                        {formatWhen(shift.startsAt)} →{" "}
+                        {new Date(shift.endsAt).toLocaleTimeString("en-IN", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                      <Badge variant={shift.openSlots > 0 ? "success" : "neutral"}>
+                        {shift.openSlots > 0 ? `${shift.openSlots} open` : "Full"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Estimated earnings:{" "}
+                      <span className="font-semibold text-ink tabular-nums">
+                        ₹{shift.earningsRupees ?? "—"}
+                      </span>
+                    </p>
+                    {shift.openSlots > 0 ? (
+                      <div className="flex gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="action"
+                          disabled={busyShiftId === shift.shiftId}
+                          onClick={() => void instantBook(shift.shiftId)}
+                        >
+                          Book instantly
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyShiftId === shift.shiftId}
+                          onClick={() => void apply(shift.shiftId)}
+                        >
+                          Apply
+                        </Button>
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+
+      <WorkerBottomNav active="jobs" />
+    </div>
   );
 }

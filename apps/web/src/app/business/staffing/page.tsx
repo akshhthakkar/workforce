@@ -1,7 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@workforce/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  FormField,
+  Input,
+  PageHeader,
+  Textarea,
+} from "@workforce/ui";
 import { ApiError, apiFetch } from "@/lib/api";
 
 type StaffingOrder = {
@@ -17,20 +31,21 @@ type StaffingOrder = {
 
 const rupees = (value: number): string => `₹${value.toLocaleString("en-IN")}`;
 
-function statusBadge(status: StaffingOrder["status"]): string {
+function statusVariant(
+  status: StaffingOrder["status"],
+): "success" | "danger" | "warning" | "info" {
   if (status === "APPROVED" || status === "IN_PROGRESS" || status === "COMPLETED") {
-    return "bg-green-100 text-green-800";
+    return "success";
   }
-  if (status === "REJECTED") {
-    return "bg-red-100 text-red-800";
-  }
-  return "bg-amber-100 text-amber-800";
+  if (status === "REJECTED") return "danger";
+  if (status === "QUOTED") return "info";
+  return "warning";
 }
 
 /**
  * Managed staffing (plan v2 Stage 4): the business describes the need, ops
  * quote a price, and approval generates the job + shifts — replacements are
- * handled from the opt-in backup pool, so nobody has to chase workers.
+ * handled from the opt-in backup pool.
  */
 export default function BusinessStaffingPage() {
   const [orders, setOrders] = useState<StaffingOrder[] | null>(null);
@@ -132,239 +147,221 @@ export default function BusinessStaffingPage() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Let us arrange it</h1>
-        <a href="/business" className="text-sm text-ink-muted">
-          ← Back
-        </a>
-      </div>
-      <p className="mt-1 text-sm text-ink-muted">
-        Our team finds, schedules and replaces the workers for you.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Managed Staffing"
+        title="Let us arrange it"
+        description="Our team finds, schedules, and replaces workers from the verified backup pool."
+      />
 
-      <form
-        className="mt-6 flex flex-col gap-4 rounded-xl border border-brand/15 bg-white p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void requestStaffing();
-        }}
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="text-sm font-medium" htmlFor="title">
-              What do you need?
-            </label>
-            <input
-              id="title"
-              required
-              minLength={4}
-              placeholder="6 banquet servers for a wedding"
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="text-sm font-medium" htmlFor="description">
-              Duties and expectations
-            </label>
-            <textarea
-              id="description"
-              required
-              minLength={10}
-              rows={3}
-              placeholder="Serving, refilling, guest guidance. Meals provided."
-              className="mt-1 w-full rounded-lg border border-brand/20 px-3 py-2 text-base"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="venue-name">
-              Venue name
-            </label>
-            <input
-              id="venue-name"
-              required
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={venueName}
-              onChange={(event) => setVenueName(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="venue-area">
-              Area
-            </label>
-            <input
-              id="venue-area"
-              required
-              placeholder="Maninagar, Ahmedabad"
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={venueArea}
-              onChange={(event) => setVenueArea(event.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-sm font-medium" htmlFor="venue-lat">
-                Latitude
-              </label>
-              <input
-                id="venue-lat"
-                required
-                inputMode="decimal"
-                className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-                value={venueLat}
-                onChange={(event) => setVenueLat(event.target.value)}
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium" htmlFor="venue-lng">
-                Longitude
-              </label>
-              <input
-                id="venue-lng"
-                required
-                inputMode="decimal"
-                className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-                value={venueLng}
-                onChange={(event) => setVenueLng(event.target.value)}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="pay">
-              Pay per hour (₹)
-            </label>
-            <input
-              id="pay"
-              required
-              inputMode="numeric"
-              placeholder="120"
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={payRupeesPerHour}
-              onChange={(event) => setPayRupeesPerHour(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="slots">
-              Workers needed
-            </label>
-            <input
-              id="slots"
-              required
-              type="number"
-              min={1}
-              max={500}
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={slotsTotal}
-              onChange={(event) => setSlotsTotal(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="days">
-              Days
-            </label>
-            <input
-              id="days"
-              required
-              type="number"
-              min={1}
-              max={30}
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={days}
-              onChange={(event) => setDays(event.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="text-sm font-medium" htmlFor="shifts-per-day">
-              Shifts per day
-            </label>
-            <input
-              id="shifts-per-day"
-              required
-              type="number"
-              min={1}
-              max={3}
-              className="mt-1 h-11 w-full rounded-lg border border-brand/20 px-3 text-base"
-              value={shiftsPerDay}
-              onChange={(event) => setShiftsPerDay(event.target.value)}
-            />
-          </div>
+      {message !== null ? <Alert variant="success">{message}</Alert> : null}
+      {error !== null ? <Alert variant="danger">{error}</Alert> : null}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Request managed staffing</CardTitle>
+              <CardDescription>We will send you a transparent quote to approve.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void requestStaffing();
+                }}
+              >
+                <FormField label="What do you need?" htmlFor="title">
+                  <Input
+                    id="title"
+                    required
+                    minLength={4}
+                    placeholder="6 banquet servers for a wedding"
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                  />
+                </FormField>
+
+                <FormField label="Duties and expectations" htmlFor="description">
+                  <Textarea
+                    id="description"
+                    required
+                    minLength={10}
+                    rows={3}
+                    placeholder="Serving, refilling, guest guidance. Meals provided."
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                  />
+                </FormField>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label="Venue name" htmlFor="venue-name">
+                    <Input
+                      id="venue-name"
+                      required
+                      value={venueName}
+                      onChange={(event) => setVenueName(event.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Area" htmlFor="venue-area">
+                    <Input
+                      id="venue-area"
+                      required
+                      placeholder="Maninagar, Ahmedabad"
+                      value={venueArea}
+                      onChange={(event) => setVenueArea(event.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <FormField label="Latitude" htmlFor="venue-lat">
+                    <Input
+                      id="venue-lat"
+                      required
+                      inputMode="decimal"
+                      value={venueLat}
+                      onChange={(event) => setVenueLat(event.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Longitude" htmlFor="venue-lng">
+                    <Input
+                      id="venue-lng"
+                      required
+                      inputMode="decimal"
+                      value={venueLng}
+                      onChange={(event) => setVenueLng(event.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Pay / hr (₹)" htmlFor="pay">
+                    <Input
+                      id="pay"
+                      required
+                      inputMode="numeric"
+                      placeholder="120"
+                      value={payRupeesPerHour}
+                      onChange={(event) => setPayRupeesPerHour(event.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <FormField label="Workers" htmlFor="slots">
+                    <Input
+                      id="slots"
+                      required
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={slotsTotal}
+                      onChange={(event) => setSlotsTotal(event.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Days" htmlFor="days">
+                    <Input
+                      id="days"
+                      required
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={days}
+                      onChange={(event) => setDays(event.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Shifts / day" htmlFor="shifts-per-day">
+                    <Input
+                      id="shifts-per-day"
+                      required
+                      type="number"
+                      min={1}
+                      max={3}
+                      value={shiftsPerDay}
+                      onChange={(event) => setShiftsPerDay(event.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <Button type="submit" variant="action" size="lg" className="w-full" disabled={busy}>
+                  {busy ? "Sending…" : "Request staffing"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
         </div>
 
-        <Button type="submit" variant="action" disabled={busy}>
-          {busy ? "Sending…" : "Request staffing"}
-        </Button>
-      </form>
+        <div className="space-y-3 lg:col-span-7">
+          <h2 className="text-base font-semibold text-ink">My staffing requests</h2>
+          {orders === null ? (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-ink-muted">
+                Loading requests…
+              </CardContent>
+            </Card>
+          ) : orders.length === 0 ? (
+            <EmptyState
+              title="Nothing requested yet"
+              description="Submit a staffing request and our team will prepare a quote."
+            />
+          ) : (
+            <div className="space-y-3">
+              {orders.map((order) => (
+                <Card key={order.orderId}>
+                  <CardContent className="space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-ink">{order.title}</p>
+                        <p className="mt-0.5 text-sm text-ink-muted">
+                          {order.slotsTotal} worker{order.slotsTotal > 1 ? "s" : ""} · {order.days}{" "}
+                          day{order.days > 1 ? "s" : ""} ·{" "}
+                          {new Date(order.createdAt).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                          })}
+                        </p>
+                      </div>
+                      <Badge variant={statusVariant(order.status)} dot>
+                        {order.status.toLowerCase()}
+                      </Badge>
+                    </div>
 
-      {message !== null ? <p className="mt-4 text-sm text-brand">{message}</p> : null}
-      {error !== null ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+                    {order.quotedRupees !== null ? (
+                      <p className="text-sm text-ink">
+                        Quoted:{" "}
+                        <span className="font-semibold tabular-nums">
+                          {rupees(order.quotedRupees)}
+                        </span>
+                      </p>
+                    ) : null}
+                    {order.jobId !== null ? (
+                      <p className="text-xs text-ink-muted">Job #{order.jobId} created.</p>
+                    ) : null}
 
-      <h2 className="mt-10 text-xl font-bold">My staffing requests</h2>
-      {orders === null ? (
-        <p className="mt-4 text-sm text-ink-muted">Loading…</p>
-      ) : orders.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-muted">Nothing requested yet.</p>
-      ) : (
-        <ul className="mt-4 flex flex-col gap-3">
-          {orders.map((order) => (
-            <li key={order.orderId} className="rounded-xl border border-brand/15 bg-white p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <p className="font-semibold">{order.title}</p>
-                  <p className="text-sm text-ink-muted">
-                    {order.slotsTotal} worker{order.slotsTotal > 1 ? "s" : ""} ·{" "}
-                    {order.days} day{order.days > 1 ? "s" : ""} ·{" "}
-                    {new Date(order.createdAt).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusBadge(order.status)}`}
-                >
-                  {order.status === "APPROVED" ? "approved" : order.status.toLowerCase()}
-                </span>
-              </div>
-
-              {order.quotedRupees !== null ? (
-                <p className="mt-2 text-sm">
-                  Quoted: <span className="font-semibold">{rupees(order.quotedRupees)}</span>
-                </p>
-              ) : null}
-              {order.jobId !== null ? (
-                <p className="mt-1 text-sm text-ink-muted">Job #{order.jobId} created.</p>
-              ) : null}
-
-              {order.status === "QUOTED" ? (
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="action"
-                    onClick={() => void decideOrder(order.orderId, true)}
-                  >
-                    Approve quote
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void decideOrder(order.orderId, false)}
-                  >
-                    Reject
-                  </Button>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+                    {order.status === "QUOTED" ? (
+                      <div className="flex gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="action"
+                          onClick={() => void decideOrder(order.orderId, true)}
+                        >
+                          Approve quote
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void decideOrder(order.orderId, false)}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

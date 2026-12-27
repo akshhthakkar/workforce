@@ -1,7 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@workforce/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  FormField,
+  Input,
+  PageHeader,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@workforce/ui";
 import { ApiError, apiFetch, downloadCsv } from "@/lib/api";
 
 type EntryType = "SHIFT" | "ATTENDANCE" | "PAYMENT";
@@ -114,194 +133,244 @@ export default function OpsPilotLogPage() {
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">Pilot log</h1>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void downloadCsv("/ops/pilot-log/export.csv", "pilot-log.csv")}
-        >
-          Export CSV
-        </Button>
-      </div>
-      <p className="mt-1 text-sm text-ink-muted">
-        Manual record of shifts, attendance and payments during the pilot — every change is audited.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Operations"
+        title="Pilot log"
+        description="Manual record of shifts, attendance, and payments during the pilot — every change is audited."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void downloadCsv("/ops/pilot-log/export.csv", "pilot-log.csv")}
+          >
+            Export CSV
+          </Button>
+        }
+      />
 
-      <form
-        className="mt-6 flex flex-col gap-3 rounded-xl border border-brand/15 bg-white p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void createEntry();
-        }}
-      >
-        <div className="flex flex-wrap gap-2">
-          {(["SHIFT", "ATTENDANCE", "PAYMENT"] as const).map((type) => (
-            <label
-              key={type}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium ${
-                entryType === type ? "bg-brand text-white" : "bg-surface text-ink"
-              }`}
-            >
-              <input
-                type="radio"
-                name="entryType"
-                className="sr-only"
-                checked={entryType === type}
-                onChange={() => setEntryType(type)}
-              />
-              {type}
-            </label>
-          ))}
-        </div>
+      {message !== null ? <Alert variant="success">{message}</Alert> : null}
+      {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            required
-            placeholder="Worker name"
-            className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-            value={workerName}
-            onChange={(event) => setWorkerName(event.target.value)}
-          />
-          <input
-            required
-            placeholder="Worker phone"
-            className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-            value={workerPhone}
-            onChange={(event) => setWorkerPhone(event.target.value)}
-          />
-          <input
-            required
-            type="date"
-            className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-            value={occurredOn}
-            onChange={(event) => setOccurredOn(event.target.value)}
-          />
-          <input
-            placeholder={entryType === "PAYMENT" ? "Amount paid (₹)" : "Total amount (₹, optional)"}
-            inputMode="decimal"
-            className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-            value={amountRupees}
-            onChange={(event) => setAmountRupees(event.target.value)}
-          />
-        </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Record new entry</CardTitle>
+          <CardDescription>Choose entry type and fill the details below.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void createEntry();
+            }}
+          >
+            <div className="flex flex-wrap gap-2">
+              {(["SHIFT", "ATTENDANCE", "PAYMENT"] as const).map((type) => (
+                <label
+                  key={type}
+                  className={`cursor-pointer rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    entryType === type
+                      ? "border-brand bg-brand text-white"
+                      : "border-stroke bg-surface text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="entryType"
+                    className="sr-only"
+                    checked={entryType === type}
+                    onChange={() => setEntryType(type)}
+                  />
+                  {type}
+                </label>
+              ))}
+            </div>
 
-        {entryType === "SHIFT" ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              required
-              placeholder="Venue"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={venue}
-              onChange={(event) => setVenue(event.target.value)}
-            />
-            <input
-              required
-              placeholder="Role (e.g. banquet server)"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
-            />
-            <input
-              required
-              placeholder="Start (e.g. 6:00 pm)"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={startedAt}
-              onChange={(event) => setStartedAt(event.target.value)}
-            />
-            <input
-              required
-              placeholder="End (e.g. 11:00 pm)"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={endedAt}
-              onChange={(event) => setEndedAt(event.target.value)}
-            />
-            <input
-              required
-              placeholder="Hourly pay (₹)"
-              inputMode="decimal"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={hourlyRupees}
-              onChange={(event) => setHourlyRupees(event.target.value)}
-            />
-          </div>
-        ) : null}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField label="Worker name">
+                <Input
+                  required
+                  placeholder="Worker name"
+                  value={workerName}
+                  onChange={(event) => setWorkerName(event.target.value)}
+                />
+              </FormField>
+              <FormField label="Worker phone">
+                <Input
+                  required
+                  placeholder="+91 ..."
+                  value={workerPhone}
+                  onChange={(event) => setWorkerPhone(event.target.value)}
+                />
+              </FormField>
+              <FormField label="Occurred on">
+                <Input
+                  required
+                  type="date"
+                  value={occurredOn}
+                  onChange={(event) => setOccurredOn(event.target.value)}
+                />
+              </FormField>
+              <FormField
+                label={entryType === "PAYMENT" ? "Amount paid (₹)" : "Total amount (₹, optional)"}
+              >
+                <Input
+                  placeholder="0"
+                  inputMode="decimal"
+                  value={amountRupees}
+                  onChange={(event) => setAmountRupees(event.target.value)}
+                />
+              </FormField>
+            </div>
 
-        {entryType === "ATTENDANCE" ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select
-              className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base"
-              value={attendanceStatus}
-              onChange={(event) => setAttendanceStatus(event.target.value)}
-            >
-              <option value="PRESENT">Present</option>
-              <option value="PARTIAL">Partial</option>
-              <option value="ABSENT">Absent</option>
-            </select>
-            <input
-              placeholder="Hours worked (optional)"
-              inputMode="decimal"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={hoursWorked}
-              onChange={(event) => setHoursWorked(event.target.value)}
-            />
-          </div>
-        ) : null}
+            {entryType === "SHIFT" ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <FormField label="Venue">
+                  <Input
+                    required
+                    placeholder="Venue"
+                    value={venue}
+                    onChange={(event) => setVenue(event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Role">
+                  <Input
+                    required
+                    placeholder="e.g. banquet server"
+                    value={role}
+                    onChange={(event) => setRole(event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Start">
+                  <Input
+                    required
+                    placeholder="6:00 pm"
+                    value={startedAt}
+                    onChange={(event) => setStartedAt(event.target.value)}
+                  />
+                </FormField>
+                <FormField label="End">
+                  <Input
+                    required
+                    placeholder="11:00 pm"
+                    value={endedAt}
+                    onChange={(event) => setEndedAt(event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Hourly pay (₹)">
+                  <Input
+                    required
+                    placeholder="120"
+                    inputMode="decimal"
+                    value={hourlyRupees}
+                    onChange={(event) => setHourlyRupees(event.target.value)}
+                  />
+                </FormField>
+              </div>
+            ) : null}
 
-        {entryType === "PAYMENT" ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select
-              className="h-11 rounded-lg border border-brand/20 bg-white px-3 text-base"
-              value={paymentMethod}
-              onChange={(event) => setPaymentMethod(event.target.value)}
-            >
-              <option value="UPI">UPI</option>
-              <option value="CASH">Cash</option>
-              <option value="BANK">Bank</option>
-            </select>
-            <input
-              required
-              placeholder="Paid on (e.g. 2026-12-28)"
-              className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-              value={paidOn}
-              onChange={(event) => setPaidOn(event.target.value)}
-            />
-          </div>
-        ) : null}
+            {entryType === "ATTENDANCE" ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Status">
+                  <Select
+                    value={attendanceStatus}
+                    onChange={(event) => setAttendanceStatus(event.target.value)}
+                  >
+                    <option value="PRESENT">Present</option>
+                    <option value="PARTIAL">Partial</option>
+                    <option value="ABSENT">Absent</option>
+                  </Select>
+                </FormField>
+                <FormField label="Hours worked (optional)">
+                  <Input
+                    placeholder="e.g. 5"
+                    inputMode="decimal"
+                    value={hoursWorked}
+                    onChange={(event) => setHoursWorked(event.target.value)}
+                  />
+                </FormField>
+              </div>
+            ) : null}
 
-        <input
-          placeholder="Note (optional)"
-          className="h-11 rounded-lg border border-brand/20 px-3 text-base"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
+            {entryType === "PAYMENT" ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Method">
+                  <Select
+                    value={paymentMethod}
+                    onChange={(event) => setPaymentMethod(event.target.value)}
+                  >
+                    <option value="UPI">UPI</option>
+                    <option value="CASH">Cash</option>
+                    <option value="BANK">Bank</option>
+                  </Select>
+                </FormField>
+                <FormField label="Paid on">
+                  <Input
+                    required
+                    placeholder="2026-12-28"
+                    value={paidOn}
+                    onChange={(event) => setPaidOn(event.target.value)}
+                  />
+                </FormField>
+              </div>
+            ) : null}
 
-        <Button type="submit" disabled={busy}>
-          {busy ? "Recording…" : "Record entry"}
-        </Button>
-      </form>
-
-      {message !== null ? <p className="mt-3 text-sm text-brand">{message}</p> : null}
-      {error !== null ? (
-        <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <FormField label="Note (optional)" className="flex-1">
+                <Input
+                  placeholder="Any context or reference"
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </FormField>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Recording…" : "Record entry"}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       {page !== null && page.items.length > 0 ? (
-        <ul className="mt-6 flex flex-col gap-2">
-          {page.items.map((entry) => (
-            <li key={entry.id} className="rounded-xl border border-brand/15 bg-white p-3 text-sm">
-              <span className="font-semibold">{entry.workerName}</span> · {entry.entryType} on{" "}
-              {entry.occurredOn}
-              {entry.amountPaise !== null ? (
-                <span className="font-semibold"> · {rupeesFromPaise(Number(entry.amountPaise))}</span>
-              ) : null}
-              {entry.note !== null ? <span className="text-ink-muted"> · {entry.note}</span> : null}
-            </li>
-          ))}
-        </ul>
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Worker</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Note</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {page.items.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="font-semibold">{entry.workerName}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        entry.entryType === "PAYMENT"
+                          ? "success"
+                          : entry.entryType === "ATTENDANCE"
+                            ? "info"
+                            : "brand"
+                      }
+                    >
+                      {entry.entryType}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-ink-muted">{entry.occurredOn}</TableCell>
+                  <TableCell className="font-medium tabular-nums">
+                    {entry.amountPaise !== null ? rupeesFromPaise(Number(entry.amountPaise)) : "—"}
+                  </TableCell>
+                  <TableCell className="text-ink-muted">{entry.note ?? "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       ) : null}
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Alert, Badge, Card, CardContent, EmptyState, StatCard } from "@workforce/ui";
+import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
 import { apiFetch } from "@/lib/api";
 
 type Money = {
@@ -29,75 +31,71 @@ export default function MoneyPage() {
   }, []);
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-md px-4 pb-24 pt-6">
-      <h1 className="text-2xl font-bold">Money</h1>
+    <div className="min-h-dvh bg-surface pb-24">
+      <WorkerHeader title="Money" />
 
-      {error !== null ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+      <main className="mx-auto w-full max-w-md space-y-5 px-4 pt-5">
+        {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
-      {money === null ? (
-        error === null ? <p className="mt-8 text-sm text-ink-muted">Loading…</p> : null
-      ) : (
-        <div className="mt-6">
-          <div className="rounded-xl border border-brand/15 bg-white p-4">
-            <p className="text-sm text-ink-muted">Earned, awaiting payout</p>
-            <p className="mt-1 text-3xl font-bold text-brand">₹{money.payableRupees.toLocaleString("en-IN")}</p>
-            <p className="mt-2 text-xs text-ink-muted">
-              Payouts are sent after your supervisor confirms attendance — usually within 24 hours.
-            </p>
-          </div>
+        {money === null ? (
+          error === null ? (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-ink-muted">
+                Loading earnings…
+              </CardContent>
+            </Card>
+          ) : null
+        ) : (
+          <>
+            <StatCard
+              label="Earned, awaiting payout"
+              value={`₹${money.payableRupees.toLocaleString("en-IN")}`}
+              hint="Payouts are sent after your supervisor confirms attendance — usually within 24 hours."
+              badge={<Badge variant="brand">Payable</Badge>}
+            />
 
-          <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-ink-muted">Payouts</h2>
-          {money.payouts.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-muted">No payouts yet.</p>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-2">
-              {money.payouts.map((payout) => (
-                <li
-                  key={payout.payoutId}
-                  className="flex items-center justify-between rounded-xl border border-brand/15 bg-white p-4 text-sm"
-                >
-                  <div>
-                    <p className="font-semibold">₹{payout.amountRupees.toLocaleString("en-IN")}</p>
-                    <p className="text-ink-muted">
-                      {new Date(payout.createdAt).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                      })}{" "}
-                      · {payout.status}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      payout.status === "SENT" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {payout.status}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+            <div className="space-y-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Payout history
+              </h2>
+              {money.payouts.length === 0 ? (
+                <EmptyState
+                  title="No payouts yet"
+                  description="Completed and approved shifts will appear here."
+                />
+              ) : (
+                <Card>
+                  <ul className="divide-y divide-stroke">
+                    {money.payouts.map((payout) => (
+                      <li
+                        key={payout.payoutId}
+                        className="flex items-center justify-between px-4 py-3.5 text-sm"
+                      >
+                        <div>
+                          <p className="font-semibold text-ink tabular-nums">
+                            ₹{payout.amountRupees.toLocaleString("en-IN")}
+                          </p>
+                          <p className="text-xs text-ink-muted">
+                            {new Date(payout.createdAt).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                            })}
+                          </p>
+                        </div>
+                        <Badge variant={payout.status === "SENT" ? "success" : "warning"} dot>
+                          {payout.status}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </div>
+          </>
+        )}
+      </main>
 
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md justify-around border-t border-brand/10 bg-white py-3"
-      >
-        <a href="/work/jobs" className="text-sm text-ink-muted">
-          Jobs
-        </a>
-        <a href="/work/shifts" className="text-sm text-ink-muted">
-          My shifts
-        </a>
-        <a href="/work/money" className="text-sm font-medium text-brand">
-          Money
-        </a>
-      </nav>
-    </main>
+      <WorkerBottomNav active="money" />
+    </div>
   );
 }

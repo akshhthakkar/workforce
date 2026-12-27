@@ -1,6 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Card,
+  CardContent,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@workforce/ui";
 import { apiFetch } from "@/lib/api";
 
 type Invoice = {
@@ -26,68 +41,86 @@ export default function BillsPage() {
       });
   }, []);
 
-  return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Bills</h1>
-        <a href="/business" className="text-sm text-ink-muted">
-          ← Back
-        </a>
-      </div>
-      <p className="mt-1 text-sm text-ink-muted">
-        Pay and service fee shown separately, per the plan.
-      </p>
+  const totalPay = invoices?.reduce((sum, i) => sum + i.payRupees, 0) ?? 0;
+  const totalFee = invoices?.reduce((sum, i) => sum + i.feeRupees + i.taxRupees, 0) ?? 0;
 
-      {error !== null ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Billing"
+        title="Bills & Invoices"
+        description="Worker pay, platform service fee, and tax are itemized separately on every invoice."
+      />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="Invoices" value={invoices?.length ?? "—"} />
+        <StatCard
+          label="Total Worker Pay"
+          value={invoices ? `₹${totalPay.toLocaleString("en-IN")}` : "—"}
+        />
+        <StatCard
+          label="Total Fees & Tax"
+          value={invoices ? `₹${totalFee.toLocaleString("en-IN")}` : "—"}
+        />
+      </div>
+
+      {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
       {invoices === null ? (
-        <p className="mt-8 text-sm text-ink-muted">Loading…</p>
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-ink-muted">
+            Loading bills…
+          </CardContent>
+        </Card>
       ) : invoices.length === 0 ? (
-        <p className="mt-8 text-sm text-ink-muted">No bills yet.</p>
+        <EmptyState
+          title="No bills yet"
+          description="Invoices appear here once your shifts are funded and completed."
+        />
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
-          {invoices.map((invoice) => (
-            <li key={invoice.invoiceId} className="rounded-xl border border-brand/15 bg-white p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <p className="font-semibold">Invoice #{invoice.invoiceId}</p>
-                  <p className="text-sm text-ink-muted">
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Invoice</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Worker Pay</TableHead>
+                <TableHead>Service Fee</TableHead>
+                <TableHead>Tax</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {invoices.map((invoice) => (
+                <TableRow key={invoice.invoiceId}>
+                  <TableCell className="font-semibold">#{invoice.invoiceId}</TableCell>
+                  <TableCell className="text-ink-muted">
                     {new Date(invoice.createdAt).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
                     })}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    invoice.status === "PAID"
-                      ? "bg-green-100 text-green-800"
-                      : "bg-amber-100 text-amber-800"
-                  }`}
-                >
-                  {invoice.status}
-                </span>
-              </div>
-              <div className="mt-3 flex gap-4 text-sm">
-                <span>
-                  Pay <span className="font-semibold">₹{invoice.payRupees.toLocaleString("en-IN")}</span>
-                </span>
-                <span className="text-ink-muted">
-                  Fee <span className="font-medium">₹{invoice.feeRupees.toLocaleString("en-IN")}</span>
-                </span>
-                <span className="text-ink-muted">
-                  Tax <span className="font-medium">₹{invoice.taxRupees.toLocaleString("en-IN")}</span>
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
+                  </TableCell>
+                  <TableCell className="font-medium tabular-nums">
+                    ₹{invoice.payRupees.toLocaleString("en-IN")}
+                  </TableCell>
+                  <TableCell className="text-ink-muted tabular-nums">
+                    ₹{invoice.feeRupees.toLocaleString("en-IN")}
+                  </TableCell>
+                  <TableCell className="text-ink-muted tabular-nums">
+                    ₹{invoice.taxRupees.toLocaleString("en-IN")}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={invoice.status === "PAID" ? "success" : "warning"} dot>
+                      {invoice.status}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       )}
-    </main>
+    </div>
   );
 }

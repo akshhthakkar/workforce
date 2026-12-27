@@ -9,19 +9,24 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        primary: "bg-brand text-white hover:bg-brand/90",
-        action: "bg-action text-action-foreground hover:bg-action/90",
-        outline: "border border-brand bg-transparent text-brand hover:bg-brand/5",
-        ghost: "bg-transparent text-brand hover:bg-brand/5",
+        primary: "bg-brand text-white shadow-xs hover:bg-brand/90 active:bg-brand/95",
+        action:
+          "bg-action text-action-foreground shadow-xs hover:bg-action/90 active:bg-action/95",
+        outline:
+          "border border-stroke bg-card text-ink shadow-xs hover:border-brand/40 hover:bg-brand/5 hover:text-brand",
+        ghost: "bg-transparent text-ink-muted hover:bg-brand/5 hover:text-brand",
+        subtle: "bg-brand-soft text-brand hover:bg-brand/15",
+        danger: "bg-danger text-white shadow-xs hover:bg-danger/90",
       },
       size: {
-        sm: "h-9 px-3 text-sm",
+        xs: "h-8 px-2.5 text-xs",
+        sm: "h-9 px-3.5 text-sm",
         md: "h-11 px-5 text-base",
-        lg: "h-12 px-6 text-lg",
+        lg: "h-12 px-6 text-base",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

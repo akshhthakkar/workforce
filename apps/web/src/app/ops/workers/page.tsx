@@ -1,7 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@workforce/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  EmptyState,
+  PageHeader,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@workforce/ui";
 import { ApiError, apiFetch } from "@/lib/api";
 
 type WorkerItem = {
@@ -62,80 +76,95 @@ export default function OpsWorkersPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-xl font-bold">Workers</h1>
-      <p className="mt-1 text-sm text-ink-muted">
-        Call the number, then record the result. Verified workers can be booked onto shifts.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Operations"
+        title="Workers"
+        description="Call the worker's phone number, then record the verification result."
+      />
 
-      {error !== null ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+      {error !== null ? <Alert variant="danger">{error}</Alert> : null}
 
       {page === null ? (
-        <p className="mt-8 text-sm text-ink-muted">Loading…</p>
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-ink-muted">
+            Loading workers…
+          </CardContent>
+        </Card>
       ) : page.items.length === 0 ? (
-        <p className="mt-8 text-sm text-ink-muted">
-          No workers yet. Share the /work link from the landing page.
-        </p>
+        <EmptyState
+          title="No workers yet"
+          description="Share the /work link from the landing page to onboard workers."
+        />
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
-          {page.items.map((worker) => (
-            <li key={worker.userId} className="rounded-xl border border-brand/15 bg-white p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <p className="font-semibold">{worker.fullName}</p>
-                  <p className="text-sm text-ink-muted">
-                    {worker.area} · speaks {worker.languages.join(", ")}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    worker.phoneVerification?.status === "VERIFIED"
-                      ? "bg-green-100 text-green-800"
-                      : "bg-amber-100 text-amber-800"
-                  }`}
-                >
-                  {worker.phoneVerification?.status === "VERIFIED"
-                    ? "phone verified"
-                    : "phone unverified"}
-                </span>
-              </div>
-              <p className="mt-2 text-sm">
-                <a className="text-brand underline" href={`tel:${worker.phone}`}>
-                  {worker.phone}
-                </a>
-                {worker.email !== null ? <span className="text-ink-muted"> · {worker.email}</span> : null}
-              </p>
-              <div className="mt-3 flex gap-2">
-                <Button
-                  size="sm"
-                  variant="action"
-                  disabled={busyUserId === worker.userId}
-                  onClick={() => void recordCall(worker.userId, "VERIFIED")}
-                >
-                  Called — verified
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busyUserId === worker.userId}
-                  onClick={() => void recordCall(worker.userId, "REJECTED")}
-                >
-                  No answer / rejected
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Worker</TableHead>
+                <TableHead>Area & Languages</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {page.items.map((worker) => {
+                const verified = worker.phoneVerification?.status === "VERIFIED";
+                return (
+                  <TableRow key={worker.userId}>
+                    <TableCell className="font-semibold">{worker.fullName}</TableCell>
+                    <TableCell className="text-ink-muted">
+                      <p className="text-ink">{worker.area}</p>
+                      <p className="text-xs">Speaks {worker.languages.join(", ")}</p>
+                    </TableCell>
+                    <TableCell>
+                      <a className="font-medium text-brand hover:underline" href={`tel:${worker.phone}`}>
+                        {worker.phone}
+                      </a>
+                      {worker.email !== null ? (
+                        <p className="text-xs text-ink-muted">{worker.email}</p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={verified ? "success" : "warning"} dot>
+                        {verified ? "Phone verified" : "Unverified"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="inline-flex flex-wrap justify-end gap-2">
+                        <Button
+                          size="xs"
+                          variant="action"
+                          disabled={busyUserId === worker.userId}
+                          onClick={() => void recordCall(worker.userId, "VERIFIED")}
+                        >
+                          Verify
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          disabled={busyUserId === worker.userId}
+                          onClick={() => void recordCall(worker.userId, "REJECTED")}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
       {page !== null && page.hasNextPage && page.nextCursor !== null ? (
-        <Button className="mt-4" variant="outline" onClick={() => void load(page.nextCursor ?? undefined)}>
-          Load more
-        </Button>
+        <div>
+          <Button variant="outline" onClick={() => void load(page.nextCursor ?? undefined)}>
+            Load more
+          </Button>
+        </div>
       ) : null}
     </div>
   );

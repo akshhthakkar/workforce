@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@workforce/ui";
+import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { ApiError, apiFetch, type AuthMe } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
@@ -13,8 +13,7 @@ const LANGUAGES = [
 
 /**
  * Minimal Stage 1 signup (plan v2 / ADR 0002): name, phone (staff verify by
- * calling), area, languages and the 18+ confirmation. No bank details until
- * payouts; no documents until verification.
+ * calling), area, languages and the 18+ confirmation.
  */
 export default function OnboardingPage() {
   const [fullName, setFullName] = useState("");
@@ -35,8 +34,6 @@ export default function OnboardingPage() {
     setBusy(true);
     setError(null);
     try {
-      // A Google user may land here without an email session of record; make
-      // sure a session exists before calling the API.
       const session = await getSupabaseClient().auth.getSession();
       if (session.data.session === null) {
         window.location.assign("/work/sign-in");
@@ -67,102 +64,111 @@ export default function OnboardingPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="text-2xl font-bold">Create your work profile</h1>
-      <p className="mt-1 text-ink-muted">
-        Only what is needed to book your first shift. Our team will call to verify your phone.
-      </p>
+      <div className="mb-6 flex items-center gap-2.5">
+        <a href="/work" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
+            W
+          </span>
+          <span className="text-lg font-bold tracking-tight text-ink">Workforce Jobs</span>
+        </a>
+      </div>
 
-      <form
-        className="mt-8 flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <div>
-          <label className="text-sm font-medium" htmlFor="fullName">
-            Full name
-          </label>
-          <input
-            id="fullName"
-            required
-            minLength={2}
-            className="mt-1 h-11 w-full rounded-lg border border-brand/20 bg-white px-3 text-base"
-            value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
-          />
-        </div>
+      <Card>
+        <CardContent className="p-6">
+          <h1 className="text-xl font-bold tracking-tight text-ink">Create your work profile</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Only what is needed to book your first shift. Our team will call to verify your phone.
+          </p>
 
-        <div>
-          <label className="text-sm font-medium" htmlFor="phone">
-            Phone number
-          </label>
-          <input
-            id="phone"
-            required
-            inputMode="tel"
-            placeholder="+91 99999 99999"
-            className="mt-1 h-11 w-full rounded-lg border border-brand/20 bg-white px-3 text-base"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        </div>
+          <form
+            className="mt-6 flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            <FormField label="Full name" htmlFor="fullName">
+              <Input
+                id="fullName"
+                required
+                minLength={2}
+                placeholder="Your full name"
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+              />
+            </FormField>
 
-        <div>
-          <label className="text-sm font-medium" htmlFor="area">
-            Your area
-          </label>
-          <input
-            id="area"
-            required
-            placeholder="Maninagar, Ahmedabad"
-            className="mt-1 h-11 w-full rounded-lg border border-brand/20 bg-white px-3 text-base"
-            value={area}
-            onChange={(event) => setArea(event.target.value)}
-          />
-        </div>
+            <FormField label="Phone number" htmlFor="phone">
+              <Input
+                id="phone"
+                required
+                inputMode="tel"
+                placeholder="+91 99999 99999"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+              />
+            </FormField>
 
-        <fieldset>
-          <legend className="text-sm font-medium">Languages you speak</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {LANGUAGES.map((language) => (
-              <label
-                key={language.code}
-                className="flex cursor-pointer items-center gap-2 rounded-lg border border-brand/20 bg-white px-3 py-2 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={languages.includes(language.code)}
-                  onChange={() => toggleLanguage(language.code)}
-                  className="h-4 w-4 accent-[#1E2A78]"
-                />
-                {language.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+            <FormField label="Your area" htmlFor="area">
+              <Input
+                id="area"
+                required
+                placeholder="Maninagar, Ahmedabad"
+                value={area}
+                onChange={(event) => setArea(event.target.value)}
+              />
+            </FormField>
 
-        <label className="flex cursor-pointer items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={adultConfirmed}
-            onChange={(event) => setAdultConfirmed(event.target.checked)}
-            className="mt-1 h-4 w-4 accent-[#1E2A78]"
-            required
-          />
-          I confirm I am 18 years or older.
-        </label>
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-medium text-ink">Languages you speak</legend>
+              <div className="flex flex-wrap gap-2">
+                {LANGUAGES.map((language) => {
+                  const selected = languages.includes(language.code);
+                  return (
+                    <label
+                      key={language.code}
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                        selected
+                          ? "border-brand bg-brand-soft text-brand"
+                          : "border-stroke bg-card text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleLanguage(language.code)}
+                        className="h-4 w-4 accent-[#1E2A78]"
+                      />
+                      {language.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
 
-        <Button type="submit" variant="action" disabled={busy}>
-          {busy ? "Saving…" : "Start finding work"}
-        </Button>
-      </form>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-stroke bg-surface/60 p-3 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={adultConfirmed}
+                onChange={(event) => setAdultConfirmed(event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#1E2A78]"
+                required
+              />
+              <span>I confirm I am 18 years or older.</span>
+            </label>
 
-      {error !== null ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+            <Button type="submit" variant="action" size="lg" className="w-full" disabled={busy}>
+              {busy ? "Saving…" : "Start finding work"}
+            </Button>
+          </form>
+
+          {error !== null ? (
+            <Alert variant="danger" className="mt-4">
+              {error}
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
     </main>
   );
 }
