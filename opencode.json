@@ -1,0 +1,13 @@
+{
+  "mcp": {
+    "servers": {
+      "graphify-local": {
+        "type": "local",
+        "command": [
+          "graphify-mcp",
+          "graphify-out/graph.json"
+        ]
+      }
+    }
+  }
+}

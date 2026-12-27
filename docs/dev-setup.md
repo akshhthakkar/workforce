@@ -47,6 +47,23 @@ and the database tests — no per-package `.env` files, no duplication.
   `DATABASE_URL` is set (it self-applies migrations first) and **skips with a
   printed warning otherwise** — it always runs in CI against a PostGIS service
   container. If it skips locally, that is not a pass; point it at a database.
+- The queue integration suite (`apps/api/tests/queue.integration.spec.ts`)
+  needs **both** `DATABASE_URL` and `REDIS_URL`; without them it skips with a
+  printed warning. CI runs it against Postgres + Redis service containers.
+
+## Queue (BullMQ task outbox)
+
+Jobs are rows in `scheduled_tasks` (PostgreSQL is the source of truth);
+BullMQ on Redis is only a transient trigger:
+
+- `REDIS_URL` empty → the API boots in **outbox-only mode**: tasks are stored
+  and the sweeper triggers them once a backend exists. Everything else works.
+- Render injects `REDIS_URL` automatically from the Key Value instance
+  (`render.yaml`, `noeviction` as BullMQ requires).
+- Local Redis: `docker run -d --name workforce-redis -p 6379:6379 redis:7-alpine`,
+  then set `REDIS_URL=redis://localhost:6379`.
+- A process sleeping mid-job is covered: `PROCESSING` rows older than the
+  10-minute lease are re-enqueued by the sweeper on its next pass.
 
 ## Migrations
 
@@ -62,12 +79,30 @@ a Prisma migration that has been applied anywhere.
 
 ## Graphify context graph
 
+Wired for this repo (all committed): the OpenCode skill
+(`.opencode/skills/graphify/`), the session plugin
+(`.opencode/plugins/graphify.js`), the MCP server (`opencode.json` →
+`graphify-local`), and the graph itself (`graphify-out/graph.json` +
+`GRAPH_REPORT.md`).
+
 ```powershell
-pnpm context:rebuild   # parses code + SQL locally (no LLM, no cost)
+pnpm context:rebuild   # local, deterministic, code-only (no LLM, no cost)
+graphify query "how does a booking reach the ledger" --budget 1500
+graphify path "QueueService" "HealthService"
 ```
 
-Run after structural changes. Agents query the graph instead of re-reading
-files; see AGENTS.md. Outputs (`graphify-out/`) are gitignored.
+- Git hooks (`graphify hook install`) rebuild the graph in the background
+  after commits, checkouts and merges. Already installed on this machine; a
+  fresh clone runs that command once.
+- **Including docs and media ("whole context"):** the committed graph is
+  code-only by design (deterministic, zero cost). To add the plan doc, ADRs
+  and other documents, ask OpenCode to run the graphify skill full build —
+  the agent model does the document pass — or configure Ollama locally
+  (`uv tool install "graphifyy[ollama]"`, then `graphify extract . --backend
+  ollama`) for a fully offline loop. Re-run after doc changes.
+- `graphify-out/` is partially committed: `graph.json` and `GRAPH_REPORT.md`
+  travel with the repo (with a merge driver); caches and the HTML view stay
+  local.
 
 ## Deployment (zero-cost tier)
 
