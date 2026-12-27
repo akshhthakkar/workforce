@@ -3,9 +3,10 @@ import type {
   ExecutionContext} from "@nestjs/common";
 import {
   HttpException,
+  Inject,
   Injectable,
 } from "@nestjs/common";
-import type { Reflector } from "@nestjs/core";
+import { Reflector } from "@nestjs/core";
 import type { UserRole } from "@prisma/client";
 import { ROLES_KEY, type RequestWithIdentity } from "./request.context";
 
@@ -20,7 +21,8 @@ function roleProblem(status: number, code: string, message: string): HttpExcepti
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  // Explicit @Inject: Reflector must be a VALUE import for NestJS DI.
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
     const required = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [

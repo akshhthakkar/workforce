@@ -6,7 +6,7 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
-import type { Reflector } from "@nestjs/core";
+import { Reflector } from "@nestjs/core";
 import type { PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { PUBLIC_KEY, type RequestWithIdentity } from "./request.context";
@@ -24,7 +24,10 @@ function authProblem(status: number, code: string, message: string): HttpExcepti
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    private readonly reflector: Reflector,
+    // Explicit @Inject so DI never depends on emitDecoratorMetadata —
+    // the Reflector import must stay a VALUE import (not `import type`)
+    // for NestJS to resolve it at runtime.
+    @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(SUPABASE_AUTH) private readonly supabaseAuth: SupabaseAuthPort,
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
   ) {}

@@ -1,6 +1,6 @@
 import type { CanActivate, ExecutionContext} from "@nestjs/common";
-import { HttpException, Injectable } from "@nestjs/common";
-import type { Reflector } from "@nestjs/core";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import { STAFF_ONLY_KEY, type RequestWithIdentity } from "./request.context";
 
 /**
@@ -10,7 +10,8 @@ import { STAFF_ONLY_KEY, type RequestWithIdentity } from "./request.context";
  */
 @Injectable()
 export class StaffMfaGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  // Explicit @Inject: Reflector must be a VALUE import for NestJS DI.
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
     const staffOnly = this.reflector.getAllAndOverride<boolean>(STAFF_ONLY_KEY, [
