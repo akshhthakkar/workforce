@@ -425,14 +425,6 @@ export default function HomePage() {
             <a href="/work" className="hover:text-ink">
               For workers
             </a>
-            <a
-              href="https://wa.me/919999999999?text=Hi%2C%20I%20want%20to%20know%20more%20about%20Workforce"
-              className="hover:text-ink"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              WhatsApp
-            </a>
           </div>
         </div>
       </footer>

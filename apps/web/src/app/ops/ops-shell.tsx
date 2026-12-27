@@ -6,7 +6,6 @@ import { DashboardShell } from "@workforce/ui";
 import { OpsSignOut } from "./ops-sign-out";
 
 const OPS_NAV = [
-  { label: "Overview", href: "/ops" },
   { label: "Today", href: "/ops/today" },
   { label: "Workers", href: "/ops/workers" },
   { label: "Staffing", href: "/ops/staffing" },

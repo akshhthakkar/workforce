@@ -42,6 +42,21 @@ async function accessToken(): Promise<string | null> {
   }
 }
 
+/**
+ * Pages that need an account send the visitor where they can fix that.
+ * /auth/me is exempt: the sign-in pages call it and handle failures themselves.
+ */
+function redirectIfNeeded(path: string, code: string | undefined): void {
+  if (typeof window === "undefined" || path === "/auth/me") {
+    return;
+  }
+  if (["UNAUTHENTICATED", "INVALID_TOKEN"].includes(code ?? "")) {
+    window.location.assign("/work/sign-in");
+  } else if (code === "PROFILE_INCOMPLETE") {
+    window.location.assign("/work/onboarding");
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   init: {
@@ -69,6 +84,7 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     if (isProblem(data)) {
+      redirectIfNeeded(path, data.code);
       throw new ApiError(data);
     }
     throw new Error(`API request failed with status ${response.status}`);

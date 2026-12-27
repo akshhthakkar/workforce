@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { AuthFrame } from "@/components/auth-frame";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -39,6 +39,17 @@ export default function SignInPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getSupabaseClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (data.session !== null) {
+          window.location.replace("/work/account");
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   async function requestCode(): Promise<void> {
     setBusy(true);

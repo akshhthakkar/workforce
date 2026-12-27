@@ -37,7 +37,7 @@ export function WorkerHeader({ title, backHref }: { title: string; backHref?: st
               </a>
             ))}
           </nav>
-          <a href="/work/sign-in" className="inline-flex h-10 items-center rounded-lg px-2 text-sm font-medium text-brand hover:underline">
+          <a href="/work/account" className="inline-flex h-10 items-center rounded-lg px-2 text-sm font-medium text-brand hover:underline">
             Account
           </a>
         </div>
@@ -46,7 +46,7 @@ export function WorkerHeader({ title, backHref }: { title: string; backHref?: st
   );
 }
 
-export function WorkerBottomNav({ active }: { active: WorkerTab }) {
+export function WorkerBottomNav({ active }: { active?: WorkerTab }) {
   return (
     <nav
       aria-label="Main"

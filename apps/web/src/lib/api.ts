@@ -43,6 +43,21 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token !== null ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/**
+ * Pages that need an account send the visitor where they can fix that.
+ * /auth/me is exempt: the sign-in pages call it and handle failures themselves.
+ */
+function redirectIfNeeded(path: string, code: string | undefined): void {
+  if (typeof window === "undefined" || path === "/auth/me") {
+    return;
+  }
+  if (["UNAUTHENTICATED", "INVALID_TOKEN", "MFA_REQUIRED"].includes(code ?? "")) {
+    window.location.assign("/sign-in");
+  } else if (code === "PROFILE_INCOMPLETE") {
+    window.location.assign("/business-onboarding");
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
@@ -61,6 +76,7 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     if (isProblem(data)) {
+      redirectIfNeeded(path, data.code);
       throw new ApiError(data);
     }
     throw new Error(`API request failed with status ${response.status}`);
