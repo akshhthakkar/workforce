@@ -1,4 +1,5 @@
 import { Badge, buttonVariants } from "@workforce/ui";
+import { AuthReturn } from "./auth-return";
 import { ShiftEstimator } from "./shift-estimator";
 
 const HOW_IT_WORKS_BUSINESS = [
@@ -90,6 +91,7 @@ const FAQ_ITEMS = [
 export default function HomePage() {
   return (
     <div className="min-h-dvh bg-surface font-sans text-ink">
+      <AuthReturn />
       {/* ===== Top Navigation ===== */}
       <header className="sticky top-0 z-30 border-b border-stroke bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-6">

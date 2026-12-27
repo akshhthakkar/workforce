@@ -1,13 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { ApiError, apiFetch, isStaffRole, type AuthMe } from "@/lib/api";
+import { ApiError, apiFetch, type AuthMe } from "@/lib/api";
+import {
+  destinationFor,
+  loadAccount,
+  readAuthReturn,
+  resolveArrival,
+  type Arrival,
+  type ArrivalDeps,
+} from "@/lib/auth-flow";
 
 type Stage = "email" | "code" | "mfa-enroll" | "mfa-challenge";
 
 const STAFF_PATH = "/ops";
+
+const arrivalDeps: ArrivalDeps = {
+  sessionEmail: async () => {
+    const { data } = await getSupabaseClient().auth.getSession();
+    return data.session === null ? null : (data.session.user.email ?? "your account");
+  },
+  fetchMe: () => apiFetch<AuthMe>("/auth/me"),
+};
 
 function problemMessage(caught: unknown, fallback: string): string {
   if (caught instanceof ApiError) {
@@ -55,36 +71,81 @@ export default function SignInPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<
+    { kind: "form" } | { kind: "signing-in" } | { kind: "continue"; email: string } | { kind: "retry"; error: string }
+  >({ kind: "form" });
 
-  async function routeByRole(me: AuthMe): Promise<void> {
+  /** True when two-factor is still needed; otherwise the browser is navigating away. */
+  async function routeByRole(me: AuthMe): Promise<boolean> {
     const supabase = getSupabaseClient();
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    const staffNeedsMfa =
-      me.appUser !== null &&
-      isStaffRole(me.appUser.role) &&
-      (assurance.data?.currentLevel ?? "aal1") !== "aal2";
+    const destination = destinationFor(me, assurance.data?.currentLevel ?? null);
 
-    if (staffNeedsMfa) {
-      const { data: factorData } = await supabase.auth.mfa.listFactors();
-      const totpFactor = factorData?.totp.at(0);
-      if (totpFactor === undefined) {
-        setStage("mfa-enroll");
-        return;
+    if (destination.kind === "go") {
+      window.location.assign(destination.path);
+      return false;
+    }
+    const { data: factorData } = await supabase.auth.mfa.listFactors();
+    const totpFactor = factorData?.totp.at(0);
+    if (totpFactor === undefined) {
+      setStage("mfa-enroll");
+      return true;
+    }
+    setPendingFactorId(totpFactor.id);
+    setStage("mfa-challenge");
+    return true;
+  }
+
+  /** Acts on what was found on arrival, or after "Continue" and "Try again". */
+  async function show(arrival: Arrival): Promise<void> {
+    if (arrival.kind === "form") {
+      setError(arrival.error);
+      setView({ kind: "form" });
+    } else if (arrival.kind === "signed-in") {
+      setView({ kind: "signing-in" });
+      try {
+        // Two-factor steps render in the form.
+        if (await routeByRole(arrival.me)) {
+          setView({ kind: "form" });
+        }
+      } catch (caught) {
+        setView({ kind: "retry", error: problemMessage(caught, "could not finish signing in") });
       }
-      setPendingFactorId(totpFactor.id);
-      setStage("mfa-challenge");
-      return;
+    } else {
+      setView(arrival);
     }
+  }
 
-    if (me.appUser === null) {
-      window.location.assign("/business-onboarding");
+  const arrived = useRef(false);
+  useEffect(() => {
+    // Once only, also under Strict Mode's double effect.
+    if (arrived.current) {
       return;
     }
-    if (isStaffRole(me.appUser.role)) {
-      window.location.assign(STAFF_PATH);
-      return;
+    arrived.current = true;
+    const returned = readAuthReturn(window.location.href);
+    if (returned.kind === "google") {
+      setView({ kind: "signing-in" });
     }
-    window.location.assign("/business-onboarding");
+    void resolveArrival(returned, arrivalDeps).then(async (arrival) => {
+      if (returned.kind !== "none") {
+        // Keep tokens and error text out of the address bar and history.
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      await show(arrival);
+    });
+    // show() only uses state setters, which are stable.
+  }, []);
+
+  async function continueSignedIn(): Promise<void> {
+    setView({ kind: "signing-in" });
+    await show(await loadAccount(arrivalDeps));
+  }
+
+  async function useAnotherAccount(): Promise<void> {
+    await getSupabaseClient().auth.signOut({ scope: "local" });
+    setError(null);
+    setView({ kind: "form" });
   }
 
   async function requestCode(): Promise<void> {
@@ -212,6 +273,42 @@ export default function SignInPage() {
     else if (stage === "mfa-enroll") void enrollMfa();
     else if (stage === "mfa-challenge") void verifyMfa();
   };
+
+  if (view.kind !== "form") {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
+        <Card>
+          <CardContent className="space-y-4 p-7">
+            {view.kind === "signing-in" ? (
+              <p role="status" className="text-center text-lg font-semibold text-ink">
+                Signing you in…
+              </p>
+            ) : view.kind === "continue" ? (
+              <>
+                <h1 className="text-xl font-bold text-ink">You&apos;re already signed in</h1>
+                <Button size="lg" className="w-full" onClick={() => void continueSignedIn()}>
+                  Continue as {view.email}
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => void useAnotherAccount()}>
+                  Use another account
+                </Button>
+              </>
+            ) : (
+              <>
+                <Alert variant="danger">{view.error}</Alert>
+                <Button size="lg" className="w-full" onClick={() => void continueSignedIn()}>
+                  Try again
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => void useAnotherAccount()}>
+                  Use another account
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-12">

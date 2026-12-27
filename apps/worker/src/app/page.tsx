@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { buttonVariants } from "@workforce/ui";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, buttonVariants } from "@workforce/ui";
 import { DutySlip, SlipSkeletons, rupees, startTime } from "@/components/duty-slip";
 import { WorkerBottomNav, WorkerHeader } from "@/components/worker-nav";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, type AuthMe } from "@/lib/api";
+import { readAuthReturn, resolveWorkerArrival, type WorkerArrivalDeps } from "@/lib/auth-flow";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 type Shift = {
   jobId: number;
@@ -14,9 +16,48 @@ type Shift = {
   nextStart: string;
 };
 
+const arrivalDeps: WorkerArrivalDeps = {
+  hasSession: async () => (await getSupabaseClient().auth.getSession()).data.session !== null,
+  fetchMe: () => apiFetch<AuthMe>("/auth/me"),
+};
+
 /** Worker home: what is open right now, then how to get it. */
 export default function WorkerHomePage() {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const arrived = useRef(false);
+
+  async function finishSignIn(returned: ReturnType<typeof readAuthReturn>): Promise<void> {
+    setAuthError(null);
+    setSigningIn(returned.kind === "google");
+    const arrival = await resolveWorkerArrival(returned, arrivalDeps);
+    if (returned.kind !== "none") {
+      // Keep tokens and error text out of the address bar and history.
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    if (arrival.kind === "go") {
+      window.location.replace(arrival.path);
+      return;
+    }
+    if (arrival.kind === "error") {
+      setAuthError(arrival.error);
+    }
+    setSigningIn(false);
+    // Only changes the button label; visitors without sign-in set up still browse.
+    setSignedIn(await arrivalDeps.hasSession().catch(() => false));
+  }
+
+  useEffect(() => {
+    // Once only, also under Strict Mode's double effect.
+    if (arrived.current) {
+      return;
+    }
+    arrived.current = true;
+    void finishSignIn(readAuthReturn(window.location.href));
+    // finishSignIn only uses state setters, which are stable.
+  }, []);
 
   useEffect(() => {
     apiFetch<{ items: Shift[] }>("/jobs/feed?limit=3")
@@ -30,6 +71,19 @@ export default function WorkerHomePage() {
 
       <main className="mx-auto w-full max-w-md px-4 pt-8 md:grid md:max-w-5xl md:grid-cols-2 md:gap-12 md:px-6 md:pt-14">
         <div>
+        {signingIn ? (
+          <p role="status" className="mb-4 rounded-xl bg-brand-soft p-4 font-semibold text-brand">
+            Signing you in…
+          </p>
+        ) : null}
+        {authError !== null ? (
+          <Alert variant="danger" className="mb-4">
+            <p>{authError}</p>
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => void finishSignIn({ kind: "google" })}>
+              Try again
+            </Button>
+          </Alert>
+        ) : null}
         <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink">
           Pick a shift. Show up. Get paid.
         </h1>
@@ -38,8 +92,8 @@ export default function WorkerHomePage() {
           <a href="/work/jobs" className={buttonVariants({ variant: "action", size: "lg", className: "flex-1" })}>
             Find a shift
           </a>
-          <a href="/work/sign-in" className={buttonVariants({ variant: "outline", size: "lg" })}>
-            Sign in
+          <a href={signedIn ? "/work/shifts" : "/work/sign-in"} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            {signedIn ? "My shifts" : "Sign in"}
           </a>
         </div>
 
