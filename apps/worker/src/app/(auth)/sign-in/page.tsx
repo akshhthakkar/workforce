@@ -132,7 +132,7 @@ export default function SignInPage() {
             {stage === "email" ? "Step 1 of 2" : "Step 2 of 2"}
           </p>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink">
-            {stage === "email" ? "Sign in to work" : "Enter your 6-digit code"}
+            {stage === "email" ? "Worker sign in" : "Enter your 6-digit code"}
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
             {stage === "email"

@@ -311,7 +311,7 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-12">
+    <div className="min-h-dvh border-t-8 border-brand bg-surface lg:grid lg:grid-cols-12 lg:border-t-0">
       {/* Left brand panel */}
       <aside className="hidden flex-col justify-between bg-brand p-10 text-white lg:col-span-5 lg:flex">
         <div>
@@ -377,7 +377,7 @@ export default function SignInPage() {
                   ? "Two-factor verification"
                   : stage === "code"
                     ? "Enter your login code"
-                    : "Sign in to Workforce"}
+                    : "Business sign in"}
               </h1>
               <p className="mt-1 text-sm text-ink-muted">
                 {stage === "mfa-enroll" || stage === "mfa-challenge"
