@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Badge, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
+import { AuthFrame } from "@/components/auth-frame";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { ApiError, apiFetch, type AuthMe } from "@/lib/api";
 
@@ -103,7 +104,7 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center bg-surface px-4 py-10">
+    <AuthFrame>
       <div className="mb-6 flex items-center justify-between">
         <a href="/work" className="inline-flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
@@ -221,6 +222,6 @@ export default function SignInPage() {
           Business sign in
         </a>
       </p>
-    </main>
+    </AuthFrame>
   );
 }
