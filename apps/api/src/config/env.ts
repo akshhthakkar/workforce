@@ -1,0 +1,30 @@
+import { z } from "zod";
+
+/**
+ * API environment contract. Validated once at boot; invalid configuration
+ * fails fast with a readable list of every issue (no partial boots).
+ */
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+  APP_VERSION: z.string().min(1).default("0.1.0"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required — see .env.example"),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Validated log levels, derived from the environment schema. */
+export type LogLevel = Env["LOG_LEVEL"];
+
+/** Parses and validates an environment. Throws with every issue listed on failure. */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid API environment configuration — ${issues}`);
+  }
+  return result.data;
+}
