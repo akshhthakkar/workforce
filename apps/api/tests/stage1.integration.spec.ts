@@ -12,6 +12,10 @@ import type { AuthIdentity } from "../src/modules/identity/auth.types";
 
 const databaseUrl = process.env.DATABASE_URL;
 
+/** Phone numbers are unique per user: vary them per run so leftovers never collide. */
+const RUN_DIGITS = String(Date.now()).slice(-7);
+const testPhone = (n: number): string => `+919${RUN_DIGITS}${n}`;
+
 if (!databaseUrl) {
   console.warn(
     "[api] DATABASE_URL not set — Stage 1 flow integration tests are SKIPPED. " +
@@ -67,7 +71,7 @@ describe.skipIf(!databaseUrl)("Stage 1 flows (integration)", () => {
       identity,
       {
         fullName: "Ravi Patel",
-        phone: "+919999990001",
+        phone: testPhone(1),
         area: "Maninagar, Ahmedabad",
         languages: ["gu", "hi"],
         adultConfirmed: true,
@@ -90,7 +94,7 @@ describe.skipIf(!databaseUrl)("Stage 1 flows (integration)", () => {
     ]);
 
     const audits = await prisma.auditLog.findMany({
-      where: { entityType: "worker_profile", requestId: "req_stage1_worker" },
+      where: { entityType: "worker_profile", requestId: "req_stage1_worker", actorUserId: userId },
     });
     expect(audits).toHaveLength(1);
     expect(audits[0]?.action).toBe("worker_profile.upsert");
@@ -102,7 +106,7 @@ describe.skipIf(!databaseUrl)("Stage 1 flows (integration)", () => {
       identity,
       {
         fullName: "Ravi Patel",
-        phone: "+919999990002",
+        phone: testPhone(2),
         area: "Paldi, Ahmedabad",
         languages: ["en"],
         adultConfirmed: true,
@@ -114,7 +118,7 @@ describe.skipIf(!databaseUrl)("Stage 1 flows (integration)", () => {
     await expect(
       profiles.upsertBusiness(
         identity,
-        { companyName: "Shree Caterers", contactName: "Mehta", phone: "+919999990002" },
+        { companyName: "Shree Caterers", contactName: "Mehta", phone: testPhone(2) },
         "req_stage1_conflict",
       ),
     ).rejects.toThrowError(/already registered with a different role/);
@@ -125,7 +129,7 @@ describe.skipIf(!databaseUrl)("Stage 1 flows (integration)", () => {
       makeIdentity(),
       {
         fullName: "Ravi Patel",
-        phone: "+919999990003",
+        phone: testPhone(3),
         area: "Navrangpura, Ahmedabad",
         languages: ["gu"],
         adultConfirmed: true,
@@ -139,7 +143,7 @@ describe.skipIf(!databaseUrl)("Stage 1 flows (integration)", () => {
       {
         entryType: "PAYMENT",
         workerName: "Ravi Patel",
-        workerPhone: "+919999990003",
+        workerPhone: testPhone(3),
         occurredOn: "2026-12-27",
         payload: { method: "UPI", paidOn: "2026-12-27" },
         amountPaise: 45000,

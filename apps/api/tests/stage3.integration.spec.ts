@@ -146,6 +146,7 @@ describe.skipIf(!databaseUrl)("Stage 3 money and attendance invariants (integrat
   }
 
   it("a replayed webhook posts exactly one funding and one fee entry", async () => {
+    const paymentRef = `pay_fake_stage3_${randomUUID().slice(0, 8)}`;
     const biz = await seedBusiness();
     const profile = await prisma.businessProfile.findUniqueOrThrow({ where: { userId: biz } });
 
@@ -155,27 +156,27 @@ describe.skipIf(!databaseUrl)("Stage 3 money and attendance invariants (integrat
         jobId: null,
         amountPaise: 100_000n,
         idempotencyKey: `stage3-fund-${randomUUID().slice(0, 8)}`,
-        providerRef: "pay_fake_stage3_1",
+        providerRef: paymentRef,
       },
     });
     createdIntentIds.push(intent.id);
-    fakeProvider.payments.set("pay_fake_stage3_1", "PAID");
+    fakeProvider.payments.set(paymentRef, "PAID");
 
     const first = await payments.settleFunding({
-      providerRef: "pay_fake_stage3_1",
-      orderId: "pay_fake_stage3_1",
+      providerRef: paymentRef,
+      orderId: paymentRef,
       amountPaise: 100_000n,
     });
     const replay = await payments.settleFunding({
-      providerRef: "pay_fake_stage3_1",
-      orderId: "pay_fake_stage3_1",
+      providerRef: paymentRef,
+      orderId: paymentRef,
       amountPaise: 100_000n,
     });
     expect(first.posted).toBe(true);
     expect(replay.posted).toBe(true);
 
     const funding = await prisma.ledgerEntry.findMany({
-      where: { refId: "pay_fake_stage3_1" },
+      where: { refId: paymentRef },
     });
     expect(funding.filter((entry) => entry.refType === "FUNDING")).toHaveLength(1);
     expect(funding.filter((entry) => entry.refType === "FEE")).toHaveLength(1);
