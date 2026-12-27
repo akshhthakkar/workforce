@@ -28,6 +28,37 @@ enum UserRole {
   @@map("user_role")
 }
 
+enum ScheduledTaskStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+
+  @@map("scheduled_task_status")
+}
+
+// The queue outbox (ADR 0005): PostgreSQL is the source of truth for every
+// scheduled job; Redis/BullMQ is only a transient trigger. The sweeper
+// re-creates missing Redis jobs from these rows, and processors claim rows
+// before executing, which makes every job idempotent.
+
+model ScheduledTask {
+  id        Int                 @id @default(autoincrement())
+  taskType  String              @map("task_type")
+  refId     String?             @map("ref_id")
+  payload   Json
+  runAfter  DateTime            @default(now()) @map("run_after") @db.Timestamptz(3)
+  status    ScheduledTaskStatus @default(PENDING)
+  attempts  Int                 @default(0)
+  lastError String?             @map("last_error")
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([taskType, refId])
+  @@index([status, runAfter])
+  @@map("scheduled_tasks")
+}
+
 model User {
   id        Int       @id @default(autoincrement())
   email     String?   @unique
