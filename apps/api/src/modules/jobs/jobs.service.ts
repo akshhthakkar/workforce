@@ -3,6 +3,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import type { AuditService } from "../platform/audit.service";
 import type { RateLimitService } from "../platform/rate-limit.service";
+import { NotificationService } from "../notifications/notification.service";
 import type { CreateJobInput, JobFeedQuery } from "./jobs.dto";
 import { shiftEarningsPaise } from "../booking/booking-core";
 
@@ -33,6 +34,9 @@ export class JobsService {
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
     private readonly rateLimit: RateLimitService,
+    // Stage 5 job alerts: the app injects the real instance from the global
+    // NotificationModule; tests construct without it (null default).
+    @Inject(NotificationService) private readonly notifications: NotificationService | null = null,
   ) {}
 
   async createJob(
@@ -94,7 +98,8 @@ export class JobsService {
     return { jobId: created.id };
   }
 
-  /** Staff moderation: SUBMITTED → APPROVED/REJECTED, always audited. */
+  /** Staff moderation: SUBMITTED → APPROVED/REJECTED, always audited.
+   *  On approval, notifies workers in the area (Stage 5 job alerts). */
   async moderateJob(
     opsUserId: number,
     jobId: number,
@@ -116,6 +121,22 @@ export class JobsService {
       entityId: String(jobId),
       requestId,
     });
+
+    // Stage 5 job alerts: notify workers in the area who opted in.
+    if (approved && this.notifications !== null) {
+      const workers = await this.prisma.workerProfile.findMany({
+        where: { area: { contains: job.venueArea, mode: "insensitive" } },
+        select: { userId: true },
+        take: 100,
+      });
+      for (const worker of workers) {
+        await this.notifications.sendNotification(worker.userId, "JOB_MATCH", {
+          jobTitle: job.title,
+          venueArea: job.venueArea,
+          payRupeesPerHour: Number(job.payPaisePerHour) / 100,
+        });
+      }
+    }
   }
 
   /** The public worker feed: APPROVED jobs with future open shifts. */

@@ -5,6 +5,8 @@ import { NotificationService } from "../notifications/notification.service";
 import type { AuditService } from "../platform/audit.service";
 import type { RateLimitService } from "../platform/rate-limit.service";
 import { bookingProblem, BOOKING_CODES, shiftEarningsPaise } from "./booking-core";
+import { checkInstantBookingEligibility, BOOKING_CODES_ELIGIBILITY } from "./booking-eligibility";
+import { findBackupCandidate, REPLACEMENT_WINDOW_MS } from "./backup-pool-automation";
 
 /** Row shape read inside the FOR UPDATE lock. */
 interface LockedShiftRow {
@@ -51,6 +53,17 @@ export class BookingService {
     input: { shiftId: number; idempotencyKey: string },
     requestId: string,
   ): Promise<{ bookingId: number; status: string }> {
+    // Stage 5 eligibility gate (plan v2): workers below the threshold must
+    // apply; the business reviews before approval.
+    const eligibility = await checkInstantBookingEligibility(this.prisma, workerUserId);
+    if (!eligibility.eligible) {
+      throw bookingProblem(
+        403,
+        BOOKING_CODES_ELIGIBILITY.NOT_ELIGIBLE,
+        eligibility.reason ?? "you are not yet eligible for instant booking — apply instead",
+      );
+    }
+
     const allowed = await this.rateLimit.consume(
       `booking:instant:${workerUserId}`,
       30,
@@ -225,6 +238,44 @@ export class BookingService {
       entityId: String(bookingId),
       requestId,
     });
+
+    // Stage 5 backup-pool automation: if the shift starts within 24h,
+    // try to fill the freed slot from the pool automatically.
+    const cancelled = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { shiftId: true, shift: { select: { startsAt: true } } },
+    });
+    if (
+      cancelled !== null &&
+      cancelled.shift.startsAt.getTime() - Date.now() < REPLACEMENT_WINDOW_MS &&
+      cancelled.shift.startsAt.getTime() > Date.now()
+    ) {
+      const candidate = await findBackupCandidate(
+        this.prisma,
+        cancelled.shiftId,
+        workerUserId,
+      );
+      if (candidate !== null) {
+        try {
+          await this.bookInsideTransaction({
+            workerUserId: candidate.userId,
+            shiftId: cancelled.shiftId,
+            idempotencyKey: `auto-replace-${bookingId}-${candidate.userId}`,
+          });
+          await this.audit.record({
+            actorUserId: null,
+            action: "booking.auto_replace",
+            entityType: "booking",
+            entityId: String(bookingId),
+            after: { replacementWorker: candidate.fullName },
+            requestId: "auto-replacement",
+          });
+        } catch {
+          // The candidate was double-booked or the shift filled — the slot
+          // stays open for manual replacement through the ops console.
+        }
+      }
+    }
   }
 
   /** The locked, single-path booking transaction (invariant #1). */

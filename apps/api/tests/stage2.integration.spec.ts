@@ -68,6 +68,46 @@ describe.skipIf(!databaseUrl)("Stage 2 booking invariants (integration)", () => 
       data: { userId: user.id, fullName: "Stage2 Worker", phone: "9999999999", area: "Test", languages: ["en"] },
     });
     workerUserIds.push(user.id);
+
+    // Stage 5 eligibility gate: workers need ≥3 completed shifts to instant-book.
+    // Seed dummy completed bookings so the test workers are eligible.
+    for (let i = 0; i < 3; i += 1) {
+      const pastJob = await prisma.job.create({
+        data: {
+          businessId: null,
+          title: `Eligibility job ${i}`,
+          description: "Dummy completed shift for instant-booking eligibility.",
+          venueName: "Test Venue",
+          venueArea: "Test",
+          venueLat: new (await import("@prisma/client")).Prisma.Decimal(23.0),
+          venueLng: new (await import("@prisma/client")).Prisma.Decimal(72.5),
+          payPaisePerHour: 12_000n,
+          status: "APPROVED",
+        },
+      });
+      createdJobIds.push(pastJob.id);
+      const pastShift = await prisma.shift.create({
+        data: {
+          jobId: pastJob.id,
+          startsAt: new Date(Date.now() - (10 + i) * 24 * 60 * 60 * 1000),
+          endsAt: new Date(Date.now() - (10 + i) * 24 * 60 * 60 * 1000 + 4 * 60 * 60 * 1000),
+          slotsTotal: 1,
+          slotsFilled: 1,
+        },
+      });
+      await prisma.booking.create({
+        data: {
+          shiftId: pastShift.id,
+          workerUserId: user.id,
+          status: "COMPLETED",
+          shiftStart: pastShift.startsAt,
+          shiftEnd: pastShift.endsAt,
+          amountPaise: 48_000n,
+          idempotencyKey: `eligibility-${user.id}-${i}`,
+        },
+      });
+    }
+
     return user.id;
   }
 

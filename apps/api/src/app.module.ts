@@ -3,6 +3,7 @@ import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { AllExceptionsFilter } from "./common/http-exception.filter";
 import { createLogger, type Logger } from "./common/logger";
 import { LoggingInterceptor } from "./common/logging.interceptor";
+import { LatencyInterceptor } from "./common/latency.interceptor";
 import { RequestIdInterceptor } from "./common/request-id.interceptor";
 import { ENV, LOGGER } from "./common/tokens";
 import { ConfigModule } from "./config/config.module";
@@ -17,6 +18,7 @@ import { PaymentsModule } from "./modules/payments/payments.module";
 import { StaffingModule } from "./modules/staffing/staffing.module";
 import { SupportModule } from "./modules/support/support.module";
 import { ReportsModule } from "./modules/reports/reports.module";
+import { PayoutsAutomationModule } from "./modules/payouts-automation/payouts-automation.module";
 import { OpsModule } from "./modules/ops/ops.module";
 import { PilotModule } from "./modules/pilot/pilot.module";
 import { PlatformModule } from "./modules/platform/platform.module";
@@ -41,6 +43,7 @@ import { QueueModule } from "./queue/queue.module";
     StaffingModule,
     SupportModule,
     ReportsModule,
+    PayoutsAutomationModule,
     PilotModule,
     OpsModule,
   ],
@@ -60,6 +63,11 @@ import { QueueModule } from "./queue/queue.module";
     {
       provide: APP_INTERCEPTOR,
       useFactory: (logger: Logger) => new LoggingInterceptor(logger),
+      inject: [LOGGER],
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useFactory: (logger: Logger) => new LatencyInterceptor(logger),
       inject: [LOGGER],
     },
   ],
