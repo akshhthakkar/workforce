@@ -18,7 +18,7 @@ function parseOrThrow<T>(
   body: unknown,
 ): T {
   const result = schema.safeParse(body);
-  if (!result.success) {
+  if (result.success === false) {
     throw new BadRequestException({
       message: result.error.issues.map((issue) => issue.message),
       error: "Bad Request",

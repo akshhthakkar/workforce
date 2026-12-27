@@ -3,6 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": ["API_URL", "WORKER_URL"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "apps/worker/public/sw.js"]
     },
     "lint": {},

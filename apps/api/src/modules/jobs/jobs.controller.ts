@@ -13,7 +13,7 @@ type ParseResult<T> =
 
 function parseOrThrow<T>(schema: { safeParse: (value: unknown) => ParseResult<T> }, value: unknown): T {
   const result = schema.safeParse(value);
-  if (!result.success) {
+  if (result.success === false) {
     throw new BadRequestException({
       message: result.error.issues.map((issue) => issue.message),
       error: "Bad Request",
