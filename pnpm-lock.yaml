@@ -313,6 +313,12 @@ importers:
       '@serwist/next':
         specifier: ^9.1.0
         version: 9.6.0(next@15.5.31(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.106.2(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
+      '@supabase/supabase-js':
+        specifier: ^2.121.0
+        version: 2.121.0
+      '@workforce/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       '@workforce/ui':
         specifier: workspace:*
         version: link:../../packages/ui

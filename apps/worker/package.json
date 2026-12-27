@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@serwist/next": "^9.1.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "@workforce/types": "workspace:*",
     "@workforce/ui": "workspace:*",
     "next": "^15.5.0",
     "react": "^19.1.0",

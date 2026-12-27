@@ -1,7 +1,6 @@
 /**
- * Worker PWA shell (Stage 0). Stage 1 replaces this with sign-in and the job
- * feed; the bottom navigation mirrors the planned tabs: Jobs · My shifts ·
- * Money (profile sits behind the photo).
+ * Worker PWA shell + Stage 1 sign-in entry. The bottom navigation mirrors the
+ * planned tabs: Jobs · My shifts · Money (profile sits behind the photo).
  */
 export default function WorkerHomePage() {
   return (
@@ -11,17 +10,17 @@ export default function WorkerHomePage() {
         <p className="mt-1 text-ink-muted">Flexible paid shifts near you.</p>
       </header>
 
-      <section
-        aria-labelledby="stage-one-preview"
-        className="mt-8 rounded-xl border border-brand/15 bg-white p-4"
-      >
-        <h2 id="stage-one-preview" className="font-semibold text-brand">
-          Stage 1 preview
-        </h2>
+      <section className="mt-8 rounded-xl border border-brand/15 bg-white p-4">
+        <h2 className="font-semibold text-brand">Get started</h2>
         <p className="mt-2 text-sm text-ink-muted">
-          Sign-in, the job feed and applications arrive with the pilot toolkit. This shell verifies
-          the app, PWA manifest and service worker build.
+          Sign in with an email code and create your work profile in a minute. Our team calls to
+          verify your phone before your first shift.
         </p>
+        <a href="/work/sign-in" className="mt-4 inline-block">
+          <span className="inline-flex h-11 items-center rounded-lg bg-brand px-5 text-base font-medium text-white transition-colors hover:bg-brand/90">
+            Sign in
+          </span>
+        </a>
       </section>
 
       <nav
