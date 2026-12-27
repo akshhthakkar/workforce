@@ -2,14 +2,14 @@
   "name": "Workforce Jobs",
   "short_name": "Workforce",
   "description": "Find flexible paid shifts near you.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/work/",
+  "scope": "/work/",
   "display": "standalone",
   "background_color": "#FAF8F3",
   "theme_color": "#1E2A78",
   "icons": [
     {
-      "src": "/icons/icon.svg",
+      "src": "icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   },
   description: "Find flexible paid shifts near you. Clear pay, on time.",
   applicationName: "Workforce Jobs",
-  manifest: "/manifest.webmanifest",
+  // Explicit zone path: Next does not auto-prefix basePath on metadata URLs.
+  manifest: "/work/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {

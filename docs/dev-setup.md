@@ -106,8 +106,29 @@ graphify path "QueueService" "HealthService"
 
 ## Deployment (zero-cost tier)
 
-- `render.yaml` defines the API web service + Key Value instance
-  (`noeviction`, required by BullMQ).
-- Vercel projects for `apps/web` and `apps/worker` (root directory per app).
-- Custom domains from day one so cookies can stay `SameSite=Lax`.
+**Vercel, three projects, one domain** (ADR 0007). Import each app from this
+one repository with its Root Directory set:
+
+| Project | Root directory | Environment variables |
+|---|---|---|
+| web (owns the domain) | `apps/web` | `API_URL` = api project URL, `WORKER_URL` = worker project URL |
+| worker (zone at `/work`) | `apps/worker` | none — it calls `/api/v1/...` same-origin |
+| api (NestJS, internal) | `apps/api` | `DATABASE_URL` (Supabase session pooler); `REDIS_URL` optional (outbox-only without it) |
+
+Order: import **api** and **worker** first, copy their `*.vercel.app` URLs into
+the web project's `API_URL` / `WORKER_URL` env vars, then import **web** and
+attach the domain — the zone rewrites compile from those env vars at build
+time. The api keeps its `/api/v1` global prefix across the rewrite, so the
+public health URL is `/api/v1/health`.
+
+Notes:
+
+- No root `vercel.json` exists on purpose: multi-zone deployment is three
+  separate projects; the routing lives in `apps/web/next.config.ts`.
+- The worker app builds with `basePath: "/work"`; its manifest, start_url,
+  scope and service worker all live under `/work`.
+- Local dev: each `pnpm dev` instance runs on its own port (web :3000,
+  worker :3100, api :4000) — no rewrites needed locally.
+- `render.yaml` remains in the repo as the Stage-3/G5 path back to a
+  long-running API host with internal Redis for the queue.
 - Gate G5 (docs/adr/0005) upgrades to paid plans before real money.
