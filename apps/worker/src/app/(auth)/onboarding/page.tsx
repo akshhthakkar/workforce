@@ -65,7 +65,7 @@ export default function OnboardingPage() {
 
   return (
     <AuthFrame>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between lg:hidden">
         <a href="/work" className="inline-flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
             W
