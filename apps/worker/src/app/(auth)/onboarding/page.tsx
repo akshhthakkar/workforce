@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
+import { Alert, Badge, Button, Card, CardContent, FormField, Input } from "@workforce/ui";
 import { ApiError, apiFetch, type AuthMe } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
@@ -63,21 +63,27 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <div className="mb-6 flex items-center gap-2.5">
-        <a href="/work" className="flex items-center gap-2.5">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center bg-surface px-4 py-10">
+      <div className="mb-6 flex items-center justify-between">
+        <a href="/work" className="inline-flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
             W
           </span>
           <span className="text-lg font-bold tracking-tight text-ink">Workforce Jobs</span>
         </a>
+        <Badge variant="action">1-Min Setup</Badge>
       </div>
 
       <Card>
-        <CardContent className="p-6">
-          <h1 className="text-xl font-bold tracking-tight text-ink">Create your work profile</h1>
+        <CardContent className="p-6 sm:p-7">
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+            Worker Profile
+          </p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink">
+            Create your work profile
+          </h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Only what is needed to book your first shift. Our team will call to verify your phone.
+            No documents needed to start. Our team will call your number to verify.
           </p>
 
           <form
@@ -98,7 +104,11 @@ export default function OnboardingPage() {
               />
             </FormField>
 
-            <FormField label="Phone number" htmlFor="phone">
+            <FormField
+              label="Phone number"
+              htmlFor="phone"
+              hint="Our Ahmedabad ops team calls once to verify."
+            >
               <Input
                 id="phone"
                 required
@@ -127,7 +137,7 @@ export default function OnboardingPage() {
                   return (
                     <label
                       key={language.code}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
                         selected
                           ? "border-brand bg-brand-soft text-brand"
                           : "border-stroke bg-card text-ink-muted hover:text-ink"
@@ -146,7 +156,7 @@ export default function OnboardingPage() {
               </div>
             </fieldset>
 
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-stroke bg-surface/60 p-3 text-sm text-ink">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-stroke bg-surface/70 p-3.5 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={adultConfirmed}
@@ -158,7 +168,7 @@ export default function OnboardingPage() {
             </label>
 
             <Button type="submit" variant="action" size="lg" className="w-full" disabled={busy}>
-              {busy ? "Saving…" : "Start finding work"}
+              {busy ? "Saving profile…" : "Start finding work"}
             </Button>
           </form>
 

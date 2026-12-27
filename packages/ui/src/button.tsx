@@ -9,15 +9,16 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold tracking-[-0.01em] transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
   {
     variants: {
       variant: {
-        primary: "bg-brand text-white shadow-xs hover:bg-brand/90 active:bg-brand/95",
+        primary:
+          "bg-brand text-white shadow-xs hover:bg-brand/92 hover:shadow-sm active:bg-brand",
         action:
-          "bg-action text-action-foreground shadow-xs hover:bg-action/90 active:bg-action/95",
+          "bg-action text-action-foreground shadow-xs hover:bg-action/90 hover:shadow-sm active:bg-action",
         outline:
-          "border border-stroke bg-card text-ink shadow-xs hover:border-brand/40 hover:bg-brand/5 hover:text-brand",
+          "border border-stroke bg-card text-ink shadow-2xs hover:border-brand/40 hover:bg-surface-muted/60 hover:text-brand",
         ghost: "bg-transparent text-ink-muted hover:bg-brand/5 hover:text-brand",
         subtle: "bg-brand-soft text-brand hover:bg-brand/15",
         danger: "bg-danger text-white shadow-xs hover:bg-danger/90",
