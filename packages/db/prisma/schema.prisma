@@ -241,15 +241,16 @@ model Job {
 }
 
 model Shift {
-  id          Int      @id @default(autoincrement())
-  jobId       Int      @map("job_id")
-  job         Job      @relation(fields: [jobId], references: [id])
-  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
-  endsAt      DateTime @map("ends_at") @db.Timestamptz(3)
-  slotsTotal  Int     @default(1) @map("slots_total")
-  slotsFilled  Int    @default(0) @map("slots_filled")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id          Int       @id @default(autoincrement())
+  jobId       Int       @map("job_id")
+  job         Job       @relation(fields: [jobId], references: [id])
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime  @map("ends_at") @db.Timestamptz(3)
+  slotsTotal  Int       @default(1) @map("slots_total")
+  slotsFilled Int       @default(0) @map("slots_filled")
+  checkInCode String?   @map("check_in_code")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   applications Application[]
   bookings     Booking[]
@@ -307,7 +308,119 @@ model Booking {
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  attendance    AttendanceRecord?
+
   @@unique([shiftId, workerUserId])
   @@index([workerUserId])
   @@map("bookings")
+}
+
+// Stage 3: attendance. Records hold their own status so "work done" never
+// implies "money received" (ADR 0008).
+
+enum AttendanceStatus {
+  CHECKED_IN
+  COMPLETED
+  NO_SHOW
+  DISPUTED
+
+  @@map("attendance_status")
+}
+
+model AttendanceRecord {
+  id             Int              @id @default(autoincrement())
+  bookingId      Int              @unique @map("booking_id")
+  booking        Booking          @relation(fields: [bookingId], references: [id])
+  workerUserId   Int              @map("worker_user_id")
+  status         AttendanceStatus
+  checkedInAt    DateTime?        @map("checked_in_at") @db.Timestamptz(3)
+  checkedOutAt   DateTime?        @map("checked_out_at") @db.Timestamptz(3)
+  approvedById    Int?             @map("approved_by_id")
+  approvedAt     DateTime?        @map("approved_at") @db.Timestamptz(3)
+  needsReview    Boolean          @default(false) @map("needs_review")
+  correctionNote String?          @map("correction_note")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([workerUserId, status])
+  @@map("attendance_records")
+}
+
+// Stage 3 money: single-row double-entry ledger (ADR 0008). Each entry is one
+// balanced transfer with one idempotency key; UPDATE/DELETE are rejected by
+// database triggers (sql-migrations/0009).
+
+model LedgerAccount {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  kind      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  debits  LedgerEntry[] @relation("debitAccount")
+  credits LedgerEntry[] @relation("creditAccount")
+
+  @@map("ledger_accounts")
+}
+
+model LedgerEntry {
+  id              Int    @id @default(autoincrement())
+  debitAccountId  Int    @map("debit_account_id")
+  debitAccount    LedgerAccount @relation("debitAccount", fields: [debitAccountId], references: [id])
+  creditAccountId Int    @map("credit_account_id")
+  creditAccount   LedgerAccount @relation("creditAccount", fields: [creditAccountId], references: [id])
+  amountPaise     BigInt @map("amount_paise")
+  refType        String @map("ref_type")
+  refId           String @map("ref_id")
+  idempotencyKey String @unique @map("idempotency_key")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([debitAccountId])
+  @@index([creditAccountId])
+  @@map("ledger_entries")
+}
+
+model PaymentIntent {
+  id                Int      @id @default(autoincrement())
+  businessProfileId Int      @map("business_profile_id")
+  jobId             Int?     @map("job_id")
+  amountPaise       BigInt   @map("amount_paise")
+  currency          String   @default("INR")
+  status            String   @default("CREATED")
+  providerRef       String?  @unique @map("provider_ref")
+  idempotencyKey    String   @unique @map("idempotency_key")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([businessProfileId])
+  @@map("payment_intents")
+}
+
+model Payout {
+  id           Int      @id @default(autoincrement())
+  workerUserId Int      @map("worker_user_id")
+  bookingId    Int?     @map("booking_id")
+  amountPaise  BigInt   @map("amount_paise")
+  status       String   @default("QUEUED")
+  providerRef   String?  @unique @map("provider_ref")
+  failureNote   String?  @map("failure_note")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([workerUserId])
+  @@map("payouts")
+}
+
+model Invoice {
+  id                Int      @id @default(autoincrement())
+  businessProfileId Int      @map("business_profile_id")
+  paymentIntentId   Int?     @map("payment_intent_id")
+  payPaise          BigInt   @map("pay_paise")
+  feePaise          BigInt   @map("fee_paise")
+  taxPaise          BigInt   @map("tax_paise")
+  status            String   @default("DUE")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([businessProfileId])
+  @@map("invoices")
 }

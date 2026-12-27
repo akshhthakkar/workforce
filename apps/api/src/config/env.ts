@@ -17,6 +17,12 @@ const envSchema = z.object({
   // authenticated endpoints answer 503 SUPABASE_NOT_CONFIGURED.
   SUPABASE_URL: z.string().min(1).optional(),
   SUPABASE_ANON_KEY: z.string().min(1).optional(),
+  // Razorpay (ADR 0008). Optional: without them the payments endpoints answer
+  // 503 PAYMENTS_NOT_CONFIGURED and nothing else degrades. Gate G2 blocks
+  // real transactions, not code.
+  RAZORPAY_KEY_ID: z.string().min(1).optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

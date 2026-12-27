@@ -405,6 +405,12 @@ export default function BusinessHomePage() {
                 <Button size="sm" variant="ghost" onClick={() => void openRoster(job.jobId)}>
                   Roster
                 </Button>
+                <a
+                  href="/business/bills"
+                  className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-brand hover:bg-brand/5"
+                >
+                  Bills
+                </a>
               </div>
             </li>
           ))}

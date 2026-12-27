@@ -1,0 +1,226 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { PRISMA_CLIENT } from "../../prisma/prisma.module";
+import { QUEUE_PORT, type QueuePort } from "../../queue/queue.service";
+import type { AuditService } from "../platform/audit.service";
+import {
+  ATTENDANCE_CODES,
+  AUTO_REVIEW_GRACE_MS,
+  AUTO_REVIEW_TASK_TYPE,
+  attendanceProblem,
+} from "./attendance-core";
+
+/**
+ * Attendance (ADR 0008): workers check in with the per-shift code and check
+ * out; supervisors approve; corrections are audited. Employer silence —
+ * nobody approving after the shift plus a grace period — flags the record for
+ * ops review through the queue outbox, and undisputed earnings still pay on
+ * time (plan invariant #5).
+ */
+@Injectable()
+export class AttendanceService {
+  constructor(
+    @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
+    private readonly audit: AuditService,
+    @Inject(QUEUE_PORT) private readonly queue: QueuePort,
+  ) {}
+
+  async checkIn(
+    workerUserId: number,
+    input: { shiftId: number; code: string },
+    requestId: string,
+  ): Promise<{ attendanceId: number }> {
+    const booking = await this.prisma.booking.findFirst({
+      where: {
+        workerUserId,
+        shiftId: input.shiftId,
+        status: { in: ["CONFIRMED", "CHECKED_IN"] },
+      },
+      include: { shift: { select: { checkInCode: true, endsAt: true } } },
+    });
+    if (booking === null) {
+      throw attendanceProblem(
+        404,
+        ATTENDANCE_CODES.BOOKING_NOT_FOUND,
+        `you have no booking on shift ${input.shiftId}`,
+      );
+    }
+    if (booking.shift.checkInCode === null || booking.shift.checkInCode !== input.code) {
+      throw attendanceProblem(403, ATTENDANCE_CODES.WRONG_CODE, "the check-in code is wrong");
+    }
+    const existing = await this.prisma.attendanceRecord.findUnique({
+      where: { bookingId: booking.id },
+    });
+    if (existing !== null && existing.status !== "CHECKED_IN") {
+      throw attendanceProblem(409, ATTENDANCE_CODES.ALREADY_COMPLETED, "attendance is already closed");
+    }
+    if (existing !== null) {
+      return { attendanceId: existing.id };
+    }
+
+    const record = await this.prisma.attendanceRecord.create({
+      data: {
+        bookingId: booking.id,
+        workerUserId,
+        status: "CHECKED_IN",
+        checkedInAt: new Date(),
+      },
+    });
+
+    // Wage protection: enqueue the silence watchdog — if nobody approves by
+    // shift end + grace, ops review the record (ADR 0008).
+    await this.queue.enqueue({
+      taskType: AUTO_REVIEW_TASK_TYPE,
+      refId: String(record.id),
+      payload: { attendanceId: record.id },
+      runAfter: new Date(booking.shift.endsAt.getTime() + AUTO_REVIEW_GRACE_MS),
+    });
+
+    await this.audit.record({
+      actorUserId: workerUserId,
+      action: "attendance.check_in",
+      entityType: "attendance",
+      entityId: String(record.id),
+      after: { bookingId: booking.id },
+      requestId,
+    });
+    return { attendanceId: record.id };
+  }
+
+  async checkOut(workerUserId: number, attendanceId: number, requestId: string): Promise<void> {
+    const record = await this.prisma.attendanceRecord.findUnique({
+      where: { id: attendanceId },
+    });
+    if (record === null || record.workerUserId !== workerUserId) {
+      throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
+    }
+    if (record.status !== "CHECKED_IN") {
+      throw attendanceProblem(409, ATTENDANCE_CODES.ALREADY_COMPLETED, "attendance is already closed");
+    }
+    await this.prisma.attendanceRecord.update({
+      where: { id: attendanceId },
+      data: { status: "COMPLETED", checkedOutAt: new Date() },
+    });
+    await this.audit.record({
+      actorUserId: workerUserId,
+      action: "attendance.check_out",
+      entityType: "attendance",
+      entityId: String(attendanceId),
+      requestId,
+    });
+  }
+
+  /** Supervisor/ops approval — the trigger for undisputed payout eligibility. */
+  async approve(
+    approverId: number,
+    attendanceId: number,
+    requestId: string,
+  ): Promise<void> {
+    const record = await this.prisma.attendanceRecord.findUnique({
+      where: { id: attendanceId },
+    });
+    if (record === null) {
+      throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
+    }
+    await this.prisma.attendanceRecord.update({
+      where: { id: attendanceId },
+      data: {
+        approvedById: approverId,
+        approvedAt: new Date(),
+        needsReview: false,
+      },
+    });
+    await this.audit.record({
+      actorUserId: approverId,
+      action: "attendance.approve",
+      entityType: "attendance",
+      entityId: String(attendanceId),
+      requestId,
+    });
+  }
+
+  /** Corrections are audited PATCHes — records are never silently rewritten. */
+  async correct(
+    correctorId: number,
+    attendanceId: number,
+    input: { status: "COMPLETED" | "NO_SHOW" | "DISPUTED"; correctionNote: string },
+    requestId: string,
+  ): Promise<void> {
+    const record = await this.prisma.attendanceRecord.findUnique({
+      where: { id: attendanceId },
+    });
+    if (record === null) {
+      throw attendanceProblem(404, ATTENDANCE_CODES.NOT_YOURS, "no such attendance record");
+    }
+    const before = toLoggable(record);
+    const after = await this.prisma.attendanceRecord.update({
+      where: { id: attendanceId },
+      data: { status: input.status, correctionNote: input.correctionNote },
+    });
+    await this.audit.record({
+      actorUserId: correctorId,
+      action: "attendance.correct",
+      entityType: "attendance",
+      entityId: String(attendanceId),
+      before,
+      after: toLoggable(after),
+      requestId,
+    });
+  }
+
+  /** The silence watchdog (queue handler): flag for ops review, pay on time. */
+  async runAutoReview(attendanceId: number): Promise<void> {
+    const record = await this.prisma.attendanceRecord.findUnique({
+      where: { id: attendanceId },
+    });
+    if (record === null || record.approvedAt !== null || record.status !== "COMPLETED") {
+      return;
+    }
+    await this.prisma.attendanceRecord.update({
+      where: { id: attendanceId },
+      data: { needsReview: true },
+    });
+    await this.audit.record({
+      actorUserId: null,
+      action: "attendance.auto_review",
+      entityType: "attendance",
+      entityId: String(attendanceId),
+      after: { needsReview: true },
+      requestId: "queue",
+    });
+  }
+
+  /** The worker's own attendance history (Money tab source). */
+  async myAttendance(workerUserId: number, limit: number) {
+    const rows = await this.prisma.attendanceRecord.findMany({
+      where: { workerUserId },
+      orderBy: { id: "desc" },
+      take: limit,
+      include: {
+        booking: {
+          include: { shift: { include: { job: { select: { title: true } } } } },
+        },
+      },
+    });
+    return {
+      items: rows.map((row) => ({
+        attendanceId: row.id,
+        title: row.booking.shift.job.title,
+        status: row.status,
+        approved: row.approvedAt !== null,
+        needsReview: row.needsReview,
+        checkedInAt: row.checkedInAt?.toISOString() ?? null,
+        checkedOutAt: row.checkedOutAt?.toISOString() ?? null,
+      })),
+    };
+  }
+}
+
+function toLoggable(record: Prisma.AttendanceRecordGetPayload<Record<string, never>>): Prisma.InputJsonValue {
+  return {
+    id: record.id,
+    status: record.status,
+    needsReview: record.needsReview,
+    approvedAt: record.approvedAt?.toISOString() ?? null,
+  };
+}

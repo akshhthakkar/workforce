@@ -11,6 +11,8 @@ import { HealthModule } from "./modules/health/health.module";
 import { IdentityModule } from "./modules/identity/identity.module";
 import { JobsModule } from "./modules/jobs/jobs.module";
 import { BookingModule } from "./modules/booking/booking.module";
+import { AttendanceModule } from "./modules/attendance/attendance.module";
+import { PaymentsModule } from "./modules/payments/payments.module";
 import { OpsModule } from "./modules/ops/ops.module";
 import { PilotModule } from "./modules/pilot/pilot.module";
 import { PlatformModule } from "./modules/platform/platform.module";
@@ -29,6 +31,8 @@ import { QueueModule } from "./queue/queue.module";
     ProfilesModule,
     JobsModule,
     BookingModule,
+    AttendanceModule,
+    PaymentsModule,
     PilotModule,
     OpsModule,
   ],

@@ -34,8 +34,14 @@ async function bootstrap(): Promise<void> {
   // abortOnError: false turns Nest's silent process.exit(1) on fatal boot
   // errors into a normal rejection, so the catch below prints the real
   // reason (the app logger is off during boot; pino owns runtime logging).
+  // rawBody keeps the exact request bytes for webhook signature verification
+  // (Razorpay HMAC — plan invariant #3).
   try {
-    const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+    const app = await NestFactory.create(AppModule, {
+      logger: false,
+      abortOnError: false,
+      rawBody: true,
+    });
     app.setGlobalPrefix("api/v1");
     app.enableShutdownHooks();
     await app.listen(env.PORT, "0.0.0.0");
