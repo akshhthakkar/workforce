@@ -15,6 +15,7 @@ import {
   SWEEPER_SCHEDULER_ID,
   TASK_JOB_NAME,
   UnknownTaskTypeError,
+  redactUrlCredentials,
   retryBackoffMs,
   taskJobId,
 } from "./queue-core";
@@ -79,6 +80,7 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
   private connection: Redis | null = null;
   private queue: Queue | null = null;
   private worker: Worker | null = null;
+  private lastBackendErrorLogAt = 0;
 
   constructor(
     @Inject(PRISMA_CLIENT) private readonly prisma: PrismaClient,
@@ -96,12 +98,23 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    // Probe before wiring BullMQ: a wrong or unreachable REDIS_URL (observed
+    // in production: an internal hostname that does not resolve) must degrade
+    // to outbox-only mode, not turn the process into a retry-spamming zombie.
+    const reachable = await this.probeBackend(this.env.REDIS_URL);
+    if (!reachable) {
+      this.logger.warn(
+        { mode: "outbox-only", redisUrl: redactUrlCredentials(this.env.REDIS_URL) },
+        "queue backend unreachable at boot: running in outbox-only mode — fix REDIS_URL and redeploy, or unset it",
+      );
+      return;
+    }
+
     // maxRetriesPerRequest: null makes BullMQ wait for Redis to come back
-    // instead of throwing (production guide).
+    // instead of throwing (production guide). Temporary mid-flight outages
+    // keep reconnecting; log lines are throttled to one per minute.
     this.connection = new Redis(this.env.REDIS_URL, { maxRetriesPerRequest: null });
-    this.connection.on("error", (error: unknown) => {
-      this.logger.error({ err: error }, "queue redis connection error");
-    });
+    this.connection.on("error", (error: unknown) => this.logBackendError(error));
 
     this.queue = new Queue(QUEUE_NAME, {
       connection: this.connection,
@@ -112,18 +125,14 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
         removeOnFail: { age: 24 * 60 * 60 },
       },
     });
-    this.queue.on("error", (error: unknown) => {
-      this.logger.error({ err: error }, "queue error");
-    });
+    this.queue.on("error", (error: unknown) => this.logBackendError(error));
 
     this.worker = new Worker(
       QUEUE_NAME,
       (job: Job) => this.processJob(job.name, job.data),
       { connection: this.connection, concurrency: 5 },
     );
-    this.worker.on("error", (error: unknown) => {
-      this.logger.error({ err: error }, "queue worker error");
-    });
+    this.worker.on("error", (error: unknown) => this.logBackendError(error));
     this.worker.on("failed", (job, error) => {
       // Row-level outcome is already on the outbox row; this is the queue-side reason.
       this.logger.error(
@@ -150,6 +159,44 @@ export class QueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
     await this.worker?.close();
     await this.queue?.close();
     this.connection?.quit();
+  }
+
+  /**
+   * One short-lived connection attempt with no retries. A bad hostname
+   * fails in milliseconds (ENOTFOUND); a black-holed address fails within
+   * connectTimeout. Used only to decide outbox-only mode at boot.
+   */
+  private async probeBackend(url: string): Promise<boolean> {
+    const probe = new Redis(url, {
+      retryStrategy: () => null,
+      connectTimeout: 8_000,
+      lazyConnect: true,
+    });
+    // The rejection from connect() below is the reported failure path; this
+    // listener only keeps ioredis from printing its own duplicate stderr line.
+    probe.on("error", () => undefined);
+    try {
+      await probe.connect();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      probe.disconnect();
+    }
+  }
+
+  /**
+   * BullMQ and ioredis re-emit connection errors every few seconds while the
+   * backend is down; one log line per minute carries the same information
+   * without flooding the platform's log buffer.
+   */
+  private logBackendError(error: unknown): void {
+    const now = Date.now();
+    if (now - this.lastBackendErrorLogAt < 60_000) {
+      return;
+    }
+    this.lastBackendErrorLogAt = now;
+    this.logger.error({ err: error }, "queue backend connection error");
   }
 
   async enqueue(input: EnqueueTaskInput): Promise<EnqueueResult> {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TASK_ATTEMPTS, retryBackoffMs, taskJobId } from "../src/queue/queue-core";
+import {
+  MAX_TASK_ATTEMPTS,
+  redactUrlCredentials,
+  retryBackoffMs,
+  taskJobId,
+} from "../src/queue/queue-core";
 
 describe("taskJobId", () => {
   it("is stable and attempt-scoped", () => {
@@ -20,6 +25,17 @@ describe("retryBackoffMs", () => {
     expect(retryBackoffMs(-5)).toBe(60_000);
     expect(retryBackoffMs(6)).toBe(30 * 60_000);
     expect(retryBackoffMs(100)).toBe(30 * 60_000);
+  });
+});
+
+describe("redactUrlCredentials", () => {
+  it("keeps URLs without credentials untouched", () => {
+    expect(redactUrlCredentials("redis://red-abc123:6379")).toBe("redis://red-abc123:6379");
+  });
+
+  it("strips credentials before logging", () => {
+    expect(redactUrlCredentials("redis://:secret@host:6379")).toBe("redis://***@host:6379");
+    expect(redactUrlCredentials("redis://user:pass@host:6379/0")).toBe("redis://***@host:6379/0");
   });
 });
 

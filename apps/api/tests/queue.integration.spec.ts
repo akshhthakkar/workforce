@@ -136,3 +136,34 @@ describe.skipIf(!canRunIntegration)("queue outbox (integration)", () => {
     expect(settled.lastError).toBe(new UnknownTaskTypeError("test.unknown").message);
   });
 });
+
+describe.skipIf(!databaseUrl)("queue outbox degrade (integration)", () => {
+  it(
+    "falls back to outbox-only mode when the backend is unreachable",
+    { timeout: 30_000 },
+    async () => {
+      const unreachableEnv: Env = { ...testEnv, REDIS_URL: "redis://127.0.0.1:1/0" };
+      const service = new QueueService(
+        prisma,
+        createLogger("fatal"),
+        unreachableEnv,
+        new TaskHandlerRegistry(),
+      );
+
+      // Must not throw: an unreachable backend degrades, it never crashes boot.
+      await service.onModuleInit();
+
+      // Outbox semantics hold: the task is stored, waiting for a backend.
+      const { taskId } = await service.enqueue({
+        taskType: "test.degrade",
+        refId: "it-degrade",
+        payload: {},
+      });
+      const stored = await prisma.scheduledTask.findUniqueOrThrow({ where: { id: taskId } });
+      expect(stored.status).toBe("PENDING");
+
+      await service.onModuleDestroy();
+      await prisma.scheduledTask.deleteMany({ where: { taskType: { startsWith: "test." } } });
+    },
+  );
+});

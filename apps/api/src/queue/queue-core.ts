@@ -42,6 +42,11 @@ export function retryBackoffMs(attempts: number): number {
   return Math.min(2 ** capped * 30_000, 30 * 60_000);
 }
 
+/** Strips credentials from a Redis URL before it goes near a log line. */
+export function redactUrlCredentials(url: string): string {
+  return url.replace(/:\/\/[^@/\s]+@/, "://***@");
+}
+
 /** Raised when a task row names a type no module registered a handler for. */
 export class UnknownTaskTypeError extends Error {
   constructor(taskType: string) {
