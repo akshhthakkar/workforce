@@ -9,6 +9,8 @@ import { ConfigModule } from "./config/config.module";
 import { loadEnv, type Env } from "./config/env";
 import { HealthModule } from "./modules/health/health.module";
 import { IdentityModule } from "./modules/identity/identity.module";
+import { JobsModule } from "./modules/jobs/jobs.module";
+import { BookingModule } from "./modules/booking/booking.module";
 import { OpsModule } from "./modules/ops/ops.module";
 import { PilotModule } from "./modules/pilot/pilot.module";
 import { PlatformModule } from "./modules/platform/platform.module";
@@ -25,6 +27,8 @@ import { QueueModule } from "./queue/queue.module";
     PrismaModule,
     QueueModule,
     ProfilesModule,
+    JobsModule,
+    BookingModule,
     PilotModule,
     OpsModule,
   ],

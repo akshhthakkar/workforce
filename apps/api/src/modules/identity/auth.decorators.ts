@@ -13,12 +13,11 @@ import type { AuthIdentity } from "./auth.types";
 import { StaffMfaGuard } from "./staff-mfa.guard";
 
 /**
- * Metadata decorators with a single ClassDecorator signature. Nest's
- * `SetMetadata` returns an intersection type that TS 5.9's legacy decorator
- * resolution cannot apply to classes; writing the metadata directly through
- * the same `Reflect` channel Reflector reads keeps runtime behavior identical
- * and the types honest. `object` is the lint-clean structural stand-in for
- * lib.es5's `Function` decorator target.
+ * Metadata decorators with explicit ClassDecorator signatures, applied at
+ * CLASS level only: TS 5.9's legacy decorator resolution rejects Nest's
+ * intersection-typed SetMetadata at class position and rejects class-typed
+ * decorators at method position, so controllers split per role instead of
+ * mixing method-level metadata (verified green across Stages 1-2).
  */
 function classMetadata(key: string, value: unknown): ClassDecorator {
   return (target: object): void => {
@@ -26,18 +25,19 @@ function classMetadata(key: string, value: unknown): ClassDecorator {
   };
 }
 
-/** Marks a route as reachable without a Supabase session (health only). */
+/** Marks every route in the controller as reachable without a session. */
 export const Public = (): ClassDecorator => classMetadata(PUBLIC_KEY, true);
 
-/** Restricts a route to the given roles; profile signup must be complete. */
-export const Roles = (...roles: UserRole[]): ClassDecorator =>
+/** Restricts the whole controller to the given roles. */
+export const Roles =
+  (...roles: UserRole[]): ClassDecorator =>
   classMetadata(ROLES_KEY, roles);
 
 /**
- * Staff routes (operations, finance, admin) require an aal2 session — the
- * Supabase TOTP factor (ADR 0002). Applies the MFA guard and the marker the
- * guard reads. The cast is a static-type shim: applyDecorators' runtime value
- * is a valid class decorator, its published intersection type is not.
+ * Staff controllers (operations, finance, admin) require an aal2 session —
+ * the Supabase TOTP factor (ADR 0002). The cast is a static-type shim:
+ * applyDecorators' runtime value is a valid class decorator, its published
+ * intersection type is not.
  */
 export function StaffOnly(): ClassDecorator {
   return applyDecorators(

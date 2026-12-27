@@ -19,12 +19,16 @@ export default function HomePage() {
         time.
       </p>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button variant="action" size="lg">
-          I need staff
-        </Button>
-        <Button variant="outline" size="lg">
-          I want work
-        </Button>
+        <a href="/sign-in">
+          <Button variant="action" size="lg">
+            I need staff
+          </Button>
+        </a>
+        <a href="/work">
+          <Button variant="outline" size="lg">
+            I want work
+          </Button>
+        </a>
       </div>
     </main>
   );

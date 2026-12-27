@@ -267,6 +267,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@supabase/supabase-js':
+        specifier: ^2.121.0
+        version: 2.121.0
+      '@workforce/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       '@workforce/ui':
         specifier: workspace:*
         version: link:../../packages/ui

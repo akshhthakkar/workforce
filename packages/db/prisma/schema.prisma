@@ -206,3 +206,108 @@ model RateLimitBucket {
 
   @@map("rate_limits")
 }
+
+// Stage 2: the domain core. A job (posted by a business) has shifts; workers
+// apply or instant-book onto shifts. The exclusion constraint in
+// sql-migrations/0006 is the database-level guarantee that one worker can
+// never hold two overlapping confirmed shifts (ADR/plan invariant #2).
+
+enum JobStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+
+  @@map("job_status")
+}
+
+model Job {
+  id          Int        @id @default(autoincrement())
+  businessId  Int?       @map("business_id")
+  title       String
+  description String
+  venueName   String     @map("venue_name")
+  venueArea   String     @map("venue_area")
+  venueLat    Decimal    @map("venue_lat") @db.Decimal(9, 6)
+  venueLng    Decimal    @map("venue_lng") @db.Decimal(9, 6)
+  payPaisePerHour BigInt @map("pay_paise_per_hour")
+  status      JobStatus  @default(SUBMITTED)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shifts Shift[]
+
+  @@index([status])
+  @@map("jobs")
+}
+
+model Shift {
+  id          Int      @id @default(autoincrement())
+  jobId       Int      @map("job_id")
+  job         Job      @relation(fields: [jobId], references: [id])
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(3)
+  slotsTotal  Int     @default(1) @map("slots_total")
+  slotsFilled  Int    @default(0) @map("slots_filled")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  applications Application[]
+  bookings     Booking[]
+
+  @@index([jobId, startsAt])
+  @@map("shifts")
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED_BY_WORKER
+
+  @@map("application_status")
+}
+
+model Application {
+  id            Int               @id @default(autoincrement())
+  shiftId       Int               @map("shift_id")
+  shift         Shift             @relation(fields: [shiftId], references: [id])
+  workerUserId  Int               @map("worker_user_id")
+  status        ApplicationStatus @default(PENDING)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([shiftId, workerUserId])
+  @@index([workerUserId, status])
+  @@map("applications")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+
+  @@map("booking_status")
+}
+
+// shift_start/shift_end are denormalized at booking time so the exclusion
+// constraint (sql-migrations/0006) can index the worker's time range directly.
+
+model Booking {
+  id            Int           @id @default(autoincrement())
+  shiftId       Int           @map("shift_id")
+  shift         Shift         @relation(fields: [shiftId], references: [id])
+  workerUserId  Int           @map("worker_user_id")
+  status        BookingStatus @default(CONFIRMED)
+  shiftStart    DateTime      @map("shift_start") @db.Timestamptz(3)
+  shiftEnd      DateTime      @map("shift_end") @db.Timestamptz(3)
+  amountPaise   BigInt?       @map("amount_paise")
+  idempotencyKey String       @unique @map("idempotency_key")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([shiftId, workerUserId])
+  @@index([workerUserId])
+  @@map("bookings")
+}

@@ -1,5 +1,14 @@
 {
   "extends": "../../packages/config/tsconfig/next.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "esModuleInterop": true,
+    "resolveJsonModule": true
+  },
   "include": [
     "next-env.d.ts",
     "src",
@@ -8,9 +17,5 @@
   "exclude": [
     "node_modules",
     ".next"
-  ],
-  "compilerOptions": {
-    "esModuleInterop": true,
-    "resolveJsonModule": true
-  }
+  ]
 }
