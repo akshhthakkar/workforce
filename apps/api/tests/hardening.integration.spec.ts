@@ -7,6 +7,8 @@ import { AttendanceService } from "../src/modules/attendance/attendance.service"
 import { BookingService } from "../src/modules/booking/booking.service";
 import { LedgerAccounts, LedgerService } from "../src/modules/payments/ledger.service";
 import { PaymentsService } from "../src/modules/payments/payments.service";
+import { ConsentService } from "../src/modules/platform/consent.service";
+import { ProfilesService } from "../src/modules/profiles/profiles.service";
 import { AuditService } from "../src/modules/platform/audit.service";
 import { RateLimitService } from "../src/modules/platform/rate-limit.service";
 import { QueueService } from "../src/queue/queue.service";
@@ -178,6 +180,26 @@ describe.skipIf(!databaseUrl)("hardening regressions (integration)", () => {
     );
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect(await ledger.accountBalancePaise(payable)).toBe(0n);
+  });
+
+  it("answers 409, not 500, when a phone number belongs to another account", async () => {
+    const profiles = new ProfilesService(prisma, audit, new ConsentService(prisma), rateLimit);
+    const phone = `+919${String(Date.now()).slice(-8)}`;
+    const identity = () => ({
+      supabase: { id: randomUUID(), email: `h-${randomUUID().slice(0, 8)}@test.local`, authenticatorLevel: "aal1" },
+      appUser: null,
+    });
+    const worker = await profiles.upsertWorker(
+      identity(),
+      { fullName: "Phone Owner", phone, area: "Test", languages: ["en"], adultConfirmed: true },
+      REQUEST_ID,
+    );
+    userIds.push(worker.userId);
+    await prisma.consentRecord.deleteMany({ where: { userId: worker.userId } });
+
+    await expect(
+      profiles.upsertBusiness(identity(), { companyName: "Co", contactName: "Me", phone }, REQUEST_ID),
+    ).rejects.toSatisfy((error: unknown) => status(error) === 409);
   });
 
   it("frees one slot when the same booking is cancelled twice at once", async () => {

@@ -1,5 +1,5 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { PRISMA_CLIENT } from "../../prisma/prisma.module";
 import { AuditService } from "../platform/audit.service";
 import { ConsentService} from "../platform/consent.service";
@@ -13,6 +13,22 @@ const SIGNUP_RATE_WINDOW_SECONDS = 60 * 60;
 
 function conflict(message: string): HttpException {
   return new HttpException({ code: "ROLE_CONFLICT", message }, 409);
+}
+
+/** Phone numbers are unique per account; say so instead of failing with a 500. */
+function explainTakenDetail(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    const target = String(error.meta?.target ?? "");
+    const what = target.includes("email") ? "email address" : "phone number";
+    throw new HttpException(
+      {
+        code: target.includes("email") ? "EMAIL_IN_USE" : "PHONE_IN_USE",
+        message: `that ${what} is already used by another account`,
+      },
+      409,
+    );
+  }
+  throw error;
 }
 
 function profileIncomplete(message: string): HttpException {
@@ -86,7 +102,7 @@ export class ProfilesService {
         },
       });
       return { userId: row.id, profileId: profile.id };
-    });
+    }).catch(explainTakenDetail);
 
     await this.consent.record(user.userId, ConsentType.SIGNUP_NOTICE);
     await this.consent.record(user.userId, ConsentType.ADULT_ATTESTATION);
@@ -152,7 +168,7 @@ export class ProfilesService {
         },
       });
       return { userId: row.id, profileId: profile.id };
-    });
+    }).catch(explainTakenDetail);
 
     await this.consent.record(user.userId, ConsentType.SIGNUP_NOTICE);
     await this.audit.record({
