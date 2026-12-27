@@ -1,344 +1,476 @@
-import { buttonVariants } from "@workforce/ui";
-
-/**
- * The full landing page per the plan's structure table (plan v2):
- * hero → problem → how it works → two ways to hire → who it's for → trust →
- * pricing → questions → final call. Brand: deep indigo #1E2A78, marigold
- * #FFB000, warm off-white #FAF8F3.
- */
+import { Badge, buttonVariants } from "@workforce/ui";
 
 const HOW_IT_WORKS_BUSINESS = [
-  { step: "1", title: "Post the job", text: "Tell us who you need, when and where. Takes two minutes." },
-  { step: "2", title: "Review applicants", text: "Verified workers apply. You pick who joins the roster." },
-  { step: "3", title: "They show up", text: "Workers check in with a code. You confirm attendance. We handle the rest." },
+  {
+    step: "01",
+    title: "Post the shift",
+    text: "Set venue, timing, headcount, and hourly pay in two minutes.",
+  },
+  {
+    step: "02",
+    title: "Pick your roster",
+    text: "Phone-verified workers apply or instant-book. You see who is confirmed.",
+  },
+  {
+    step: "03",
+    title: "Verify with a code",
+    text: "Workers check in using your 6-digit shift code. Approve attendance, we handle payout.",
+  },
 ];
 
 const HOW_IT_WORKS_WORKER = [
-  { step: "1", title: "Browse jobs", text: "See shifts near you with clear pay — no sign-in needed." },
-  { step: "2", title: "Book or apply", text: "Create a profile in a minute. Our team calls to verify your phone." },
-  { step: "3", title: "Work and get paid", text: "Check in, check out. Earnings arrive within 24 hours of approval." },
+  {
+    step: "01",
+    title: "Browse open shifts",
+    text: "See exact hourly pay, area, and shift hours upfront — no sign-in required.",
+  },
+  {
+    step: "02",
+    title: "Quick phone check",
+    text: "Create a profile in one minute. Our Ahmedabad team calls to verify your number.",
+  },
+  {
+    step: "03",
+    title: "Show up, get paid",
+    text: "Enter the supervisor's 6-digit code to check in. Earnings arrive within 24 hours.",
+  },
+];
+
+const SECTORS = [
+  { name: "Weddings & Events", roles: "Ushers, guest registration, stage crew" },
+  { name: "Hotels & Banquets", roles: "Banquet servers, stewards, setup staff" },
+  { name: "Catering", roles: "Counter service, runners, kitchen prep" },
+  { name: "Retail Shops", roles: "Floor sales assistants, billing support" },
+  { name: "Warehouses", roles: "Packing, sorting, inventory helpers" },
+];
+
+const TRUST_PILLARS = [
+  {
+    tag: "01 · Identity",
+    title: "18+ & phone-verified",
+    text: "Our team calls every worker before their first shift and checks every business before listings go live.",
+  },
+  {
+    tag: "02 · Ledger",
+    title: "Two numbers, never hidden",
+    text: "Worker pay and the 20% service fee sit on separate lines before you confirm a single rupee.",
+  },
+  {
+    tag: "03 · Attendance",
+    title: "Code-verified check-in",
+    text: "6-digit check-in codes and supervisor sign-off create an auditable record for both sides.",
+  },
+  {
+    tag: "04 · Support",
+    title: "Same-day local ops",
+    text: "Disputes, no-shows, and safety issues go straight to our Ahmedabad operations desk.",
+  },
 ];
 
 const FAQ_ITEMS = [
   {
     q: "When do workers get paid?",
-    a: "After the shift is approved, earnings are credited within 24 hours. Businesses fund the shift before it starts, so the money is always there.",
+    a: "Within 24 hours of attendance approval. Businesses fund shifts upfront, so worker pay is always held before the shift starts.",
   },
   {
-    q: "What if a worker doesn't show up?",
-    a: "The business marks it as a no-show. The worker isn't paid, and the slot opens for a backup worker. Repeat no-shows lose booking access.",
+    q: "What happens if a worker doesn't show up?",
+    a: "Mark it as a no-show. The worker is not paid, the slot reopens for backup workers, and repeat no-shows lose booking access.",
   },
   {
-    q: "Is it safe?",
-    a: "Every worker is 18+ and phone-verified. Every business is checked before listing. Incidents can be reported in-app and go straight to our team.",
+    q: "How does verification work?",
+    a: "Every worker confirms they are 18+ and completes a phone verification call with our team. Every business is reviewed before its first listing goes live.",
   },
   {
-    q: "What does it cost?",
-    a: "Workers pay nothing. Businesses see the worker's pay and our service fee separately, before confirming.",
+    q: "What does Workforce cost?",
+    a: "Workers pay ₹0. Businesses pay the worker's hourly rate plus a 20% service fee, shown separately before confirmation.",
   },
   {
     q: "Who can join as a worker?",
-    a: "Anyone 18 or older in the pilot area (Ahmedabad). You need a phone number — our team calls to verify it. No documents needed to start.",
+    a: "Anyone 18 or older in Ahmedabad with an active phone number. No upfront documents required to browse and start.",
   },
 ];
 
 export default function HomePage() {
   return (
     <div className="min-h-dvh bg-surface font-sans text-ink">
-      {/* ===== Hero ===== */}
-      <section className="relative overflow-hidden bg-brand text-white">
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-white/5" />
-          <div className="absolute -left-24 bottom-0 h-64 w-64 rounded-full bg-action/10" />
-          <div className="absolute right-1/4 top-1/3 h-32 w-32 rounded-full bg-white/3" />
-        </div>
-        <div className="relative mx-auto max-w-6xl px-6 pb-20 pt-16 sm:pb-28 sm:pt-24">
-          <p className="mb-4 inline-block rounded-full bg-white/10 px-4 py-1 text-xs font-medium tracking-wide">
-            Now piloting in Ahmedabad
-          </p>
-          <h1 className="max-w-2xl text-balance text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-            Work when you want.
-            <br />
-            <span className="text-action">Hire when you need.</span>
-          </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
-            Verified people for your events, hotels, catering and shops — and flexible paid
-            work when you want it. Clear pay, on time.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a
-              href="/sign-in"
-              className={buttonVariants({
-                variant: "action",
-                size: "lg",
-                className: "shadow-lg shadow-black/20",
-              })}
-            >
-              I need staff
+      {/* ===== Top Navigation ===== */}
+      <header className="sticky top-0 z-30 border-b border-stroke bg-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <a href="/" className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">
+                W
+              </span>
+              <span className="text-base font-bold tracking-tight text-ink">Workforce</span>
             </a>
+            <span className="hidden rounded-full border border-stroke bg-card px-2.5 py-0.5 text-[11px] font-medium text-ink-muted sm:inline-block">
+              Ahmedabad Pilot
+            </span>
+          </div>
+
+          <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
+            <a href="#how-it-works" className="transition-colors hover:text-ink">
+              How it works
+            </a>
+            <a href="#pricing" className="transition-colors hover:text-ink">
+              Pricing
+            </a>
+            <a href="#faq" className="transition-colors hover:text-ink">
+              FAQ
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
             <a
               href="/work"
-              className={buttonVariants({
-                variant: "outline",
-                size: "lg",
-                className: "border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white",
-              })}
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
-              I want work
+              Worker app
             </a>
-          </div>
-          <p className="mt-4 text-xs text-white/50">
-            No app download. No fees for workers. Businesses see the price before confirming.
-          </p>
-        </div>
-      </section>
-
-      {/* ===== The problem ===== */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-widest text-brand/60">
-            The problem
-          </p>
-          <h2 className="mt-3 text-balance text-3xl font-bold leading-snug sm:text-4xl">
-            50 guests arriving. 3 helpers missing.
-          </h2>
-          <p className="mt-4 text-lg leading-relaxed text-ink-muted">
-            Every event, every hotel, every shop in Ahmedabad knows this feeling. Finding
-            reliable people for a few days of work — without overpaying agencies or gambling
-            on word of mouth — shouldn't be this hard. And for workers, finding honest,
-            flexible paid work shouldn't depend on who you know.
-          </p>
-        </div>
-      </section>
-
-      {/* ===== How it works: two audience cards ===== */}
-      <section className="bg-white py-16">
-        <div className="mx-auto max-w-6xl px-6">
-          <h2 className="text-center text-3xl font-bold sm:text-4xl">How it works</h2>
-          <div className="mt-12 grid gap-8 md:grid-cols-2">
-            {/* Business card */}
-            <div className="rounded-2xl border border-brand/10 bg-surface p-8">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-lg font-bold text-white">
-                  B
-                </div>
-                <h3 className="text-xl font-bold">For businesses</h3>
-              </div>
-              <ol className="mt-6 flex flex-col gap-5">
-                {HOW_IT_WORKS_BUSINESS.map((item) => (
-                  <li key={item.step} className="flex gap-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-sm font-bold text-brand">
-                      {item.step}
-                    </span>
-                    <div>
-                      <p className="font-semibold">{item.title}</p>
-                      <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{item.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            {/* Worker card */}
-            <div className="rounded-2xl border border-brand/10 bg-surface p-8">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-action text-lg font-bold text-action-foreground">
-                  W
-                </div>
-                <h3 className="text-xl font-bold">For workers</h3>
-              </div>
-              <ol className="mt-6 flex flex-col gap-5">
-                {HOW_IT_WORKS_WORKER.map((item) => (
-                  <li key={item.step} className="flex gap-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action/15 text-sm font-bold text-action-foreground">
-                      {item.step}
-                    </span>
-                    <div>
-                      <p className="font-semibold">{item.title}</p>
-                      <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{item.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Two ways to hire ===== */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <h2 className="text-center text-3xl font-bold sm:text-4xl">Two ways to hire</h2>
-        <p className="mt-3 text-center text-ink-muted">Pick the level of help you need.</p>
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
-          <div className="rounded-2xl border-2 border-brand/20 bg-white p-8 text-center">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand">Self-service</p>
-            <h3 className="mt-2 text-2xl font-bold">Choose your own team</h3>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              Post the job, review applicants, build your roster. You pick exactly who works
-              each shift.
-            </p>
             <a
               href="/sign-in"
-              className={buttonVariants({ variant: "outline", className: "mt-6" })}
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
-              Post a job
+              Business sign in
             </a>
           </div>
-          <div className="rounded-2xl border-2 border-action/50 bg-white p-8 text-center shadow-lg shadow-action/10">
-            <p className="text-sm font-semibold uppercase tracking-wide text-action-foreground">
-              Managed
+        </div>
+      </header>
+
+      {/* ===== Hero ===== */}
+      <section className="border-b border-stroke">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-stroke bg-card px-3 py-1 text-xs font-medium text-ink-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+              Live in Ahmedabad · Events, Hospitality & Retail
+            </div>
+
+            <h1 className="mt-5 text-balance text-4xl font-bold tracking-tight text-ink sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
+              Work when you want.
+              <br />
+              <span className="text-brand">Hire when you need.</span>
+            </h1>
+
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
+              Phone-verified shift workers for weddings, banquets, catering, and shops — with
+              code-verified attendance and payouts within 24 hours.
             </p>
-            <h3 className="mt-2 text-2xl font-bold">Let us handle it</h3>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              Tell us what you need. Our team finds, schedules and replaces the workers.
-              You just confirm attendance.
-            </p>
-            <a
-              href="/sign-in"
-              className={buttonVariants({ variant: "action", className: "mt-6" })}
-            >
-              Arrange it for me
-            </a>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <a
+                href="/sign-in"
+                className={buttonVariants({ variant: "action", size: "lg" })}
+              >
+                I need staff
+              </a>
+              <a
+                href="/work"
+                className={buttonVariants({ variant: "outline", size: "lg" })}
+              >
+                I want work
+              </a>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-stroke pt-6 text-xs font-medium text-ink-muted">
+              <span>₹0 fee for workers</span>
+              <span>·</span>
+              <span>18+ phone-verified roster</span>
+              <span>·</span>
+              <span>No app download required</span>
+            </div>
+          </div>
+
+          {/* Product preview card — shows the real mechanics */}
+          <div className="lg:col-span-5">
+            <div className="rounded-2xl border border-stroke bg-card p-5 shadow-sm">
+              <div className="flex items-center justify-between border-b border-stroke pb-3.5">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
+                    Tonight · 6:00 PM – 11:00 PM
+                  </p>
+                  <p className="mt-0.5 text-base font-bold text-ink">
+                    Banquet Servers · Sindhu Bhavan Rd
+                  </p>
+                </div>
+                <Badge variant="success" dot>
+                  Live
+                </Badge>
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-stroke bg-surface/70 px-3.5 py-2.5 text-sm">
+                  <div>
+                    <p className="font-semibold text-ink">Rohan Patel</p>
+                    <p className="text-xs text-ink-muted">Phone verified · Gujarati, Hindi</p>
+                  </div>
+                  <span className="rounded-md bg-brand-soft px-2.5 py-1 font-mono text-xs font-semibold tracking-wider text-brand">
+                    482 910
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-stroke bg-surface/70 px-3.5 py-2.5 text-sm">
+                  <div>
+                    <p className="font-semibold text-ink">Kiran Solanki</p>
+                    <p className="text-xs text-ink-muted">Phone verified · Gujarati, English</p>
+                  </div>
+                  <Badge variant="info">Checked in</Badge>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl bg-surface-muted/80 p-3.5 text-xs">
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span>Worker pay (5 hrs × ₹140)</span>
+                  <span className="font-semibold text-ink tabular-nums">₹700</span>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-ink-muted">
+                  <span>Service fee (20%)</span>
+                  <span className="font-semibold text-ink tabular-nums">₹140</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between border-t border-stroke pt-2 font-semibold text-ink">
+                  <span>Total per worker</span>
+                  <span className="tabular-nums text-brand">₹840</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ===== Who it's for ===== */}
-      <section className="bg-brand py-16 text-white">
-        <div className="mx-auto max-w-6xl px-6">
-          <h2 className="text-center text-3xl font-bold sm:text-4xl">Who it's for</h2>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {["Weddings & Events", "Hotels", "Catering", "Retail Shops", "Warehouses"].map(
-              (label) => (
-                <div
-                  key={label}
-                  className="rounded-xl bg-white/10 p-5 text-center text-sm font-medium backdrop-blur-sm"
+      {/* ===== The Problem + Two Ways to Hire ===== */}
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
+        <div className="grid gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+              The reality
+            </p>
+            <h2 className="mt-2 text-balance text-3xl font-bold tracking-tight text-ink">
+              50 guests arriving. 3 helpers missing.
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-ink-muted sm:text-base">
+              Finding reliable shift staff in Ahmedabad shouldn&apos;t mean paying agency markups
+              or gambling on last-minute WhatsApp forwards. And workers shouldn&apos;t need
+              connections to find honest, on-time pay.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+            <div className="flex flex-col justify-between rounded-2xl border border-stroke bg-card p-6">
+              <div>
+                <Badge variant="neutral">Self-service</Badge>
+                <h3 className="mt-3 text-lg font-bold text-ink">Pick your own team</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  Post a shift, review verified applicants, and confirm your roster directly.
+                </p>
+              </div>
+              <div className="mt-6">
+                <a
+                  href="/sign-in"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  {label}
-                </div>
-              ),
-            )}
+                  Post a job
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-2xl border-2 border-brand/25 bg-card p-6">
+              <div>
+                <Badge variant="action">Managed</Badge>
+                <h3 className="mt-3 text-lg font-bold text-ink">Let our team arrange it</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  Tell us headcount and dates. We source, schedule, and handle backup replacements.
+                </p>
+              </div>
+              <div className="mt-6">
+                <a
+                  href="/sign-in"
+                  className={buttonVariants({ variant: "action", size: "sm" })}
+                >
+                  Request staffing
+                </a>
+              </div>
+            </div>
           </div>
-          <p className="mt-8 text-center text-sm text-white/60">
-            Starting with event ushers, banquet servers, stock assistants and retail sales
-            assistants.
-          </p>
         </div>
       </section>
 
-      {/* ===== Trust ===== */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <h2 className="text-center text-3xl font-bold sm:text-4xl">Why trust Workforce</h2>
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              title: "Verified people",
-              text: "Every worker is 18+ and phone-verified by our team before their first shift.",
-            },
-            {
-              title: "Clear pay",
-              text: "The worker's pay and our service fee are shown separately. No hidden charges.",
-            },
-            {
-              title: "Attendance records",
-              text: "Check-in codes and supervisor approval create a record both sides can trust.",
-            },
-            {
-              title: "Real support",
-              text: "Disputes and safety concerns go to a real person on our team, same day.",
-            },
-          ].map((item) => (
-            <div
-              key={item.title}
-              className="rounded-xl border border-brand/10 bg-white p-6 text-center"
-            >
-              <div className="mx-auto mb-3 h-10 w-10 rounded-full bg-brand/10" aria-hidden="true" />
-              <h3 className="font-semibold">{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{item.text}</p>
+      {/* ===== How It Works ===== */}
+      <section id="how-it-works" className="border-y border-stroke bg-card py-16">
+        <div className="mx-auto max-w-6xl px-5 sm:px-6">
+          <div className="max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+              How it works
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
+              Three steps, no middlemen
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-8 md:grid-cols-2">
+            <div className="rounded-2xl border border-stroke bg-surface p-6 sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+                For businesses
+              </p>
+              <ol className="mt-5 divide-y divide-stroke">
+                {HOW_IT_WORKS_BUSINESS.map((item) => (
+                  <li key={item.step} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                    <span className="font-mono text-sm font-bold text-brand">{item.step}</span>
+                    <div>
+                      <p className="font-semibold text-ink">{item.title}</p>
+                      <p className="mt-1 text-sm text-ink-muted">{item.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="rounded-2xl border border-stroke bg-surface p-6 sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-wider text-action-foreground">
+                For workers
+              </p>
+              <ol className="mt-5 divide-y divide-stroke">
+                {HOW_IT_WORKS_WORKER.map((item) => (
+                  <li key={item.step} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                    <span className="font-mono text-sm font-bold text-ink">{item.step}</span>
+                    <div>
+                      <p className="font-semibold text-ink">{item.title}</p>
+                      <p className="mt-1 text-sm text-ink-muted">{item.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== Sectors ===== */}
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+              Where we operate
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
+              Built for on-ground teams
+            </h2>
+          </div>
+          <p className="text-sm text-ink-muted">
+            Starting across Ahmedabad&apos;s event, hospitality, and retail corridors.
+          </p>
+        </div>
+
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {SECTORS.map((sector) => (
+            <div key={sector.name} className="rounded-xl border border-stroke bg-card p-4">
+              <p className="font-semibold text-ink">{sector.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">{sector.roles}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ===== Clear pricing ===== */}
-      <section className="bg-white py-16">
-        <div className="mx-auto max-w-4xl px-6">
-          <h2 className="text-center text-3xl font-bold sm:text-4xl">Clear pricing</h2>
-          <p className="mt-3 text-center text-ink-muted">
-            You always see both numbers before confirming. No surprises.
+      {/* ===== Trust ===== */}
+      <section className="border-y border-stroke bg-card py-16">
+        <div className="mx-auto max-w-6xl px-5 sm:px-6">
+          <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+            Built for trust
           </p>
-          <div className="mt-10 overflow-hidden rounded-2xl border border-brand/10">
-            <div className="grid grid-cols-1 sm:grid-cols-3">
-              <div className="bg-surface p-8 text-center">
-                <p className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-                  Workers
-                </p>
-                <p className="mt-3 text-4xl font-bold text-brand">₹0</p>
-                <p className="mt-2 text-sm text-ink-muted">Free to join. Free to book shifts.</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
+            Accountability on every shift
+          </h2>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {TRUST_PILLARS.map((item) => (
+              <div key={item.title} className="rounded-xl border border-stroke bg-surface p-5">
+                <p className="font-mono text-xs font-semibold text-brand">{item.tag}</p>
+                <h3 className="mt-2.5 text-base font-bold text-ink">{item.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{item.text}</p>
               </div>
-              <div className="border-t border-brand/10 bg-surface p-8 text-center sm:border-l sm:border-t-0">
-                <p className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-                  Worker pay
-                </p>
-                <p className="mt-3 text-4xl font-bold text-brand">₹120+</p>
-                <p className="mt-2 text-sm text-ink-muted">
-                  Per hour, set by the business. Paid within 24 hours.
-                </p>
-              </div>
-              <div className="border-t border-brand/10 bg-surface p-8 text-center sm:border-l sm:border-t-0">
-                <p className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-                  Service fee
-                </p>
-                <p className="mt-3 text-4xl font-bold text-brand">20%</p>
-                <p className="mt-2 text-sm text-ink-muted">
-                  Of the worker's pay. Shown separately, never hidden.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ===== Questions ===== */}
-      <section className="mx-auto max-w-3xl px-6 py-16">
-        <h2 className="text-center text-3xl font-bold sm:text-4xl">Questions</h2>
-        <div className="mt-10 flex flex-col gap-4">
+      {/* ===== Pricing ===== */}
+      <section id="pricing" className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
+        <div className="max-w-xl">
+          <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+            Clear pricing
+          </p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink">
+            No hidden markups
+          </h2>
+          <p className="mt-2 text-sm text-ink-muted sm:text-base">
+            You see the worker&apos;s pay and our service fee on separate lines before confirming.
+          </p>
+        </div>
+
+        <div className="mt-8 grid overflow-hidden rounded-2xl border border-stroke bg-card sm:grid-cols-3">
+          <div className="p-7">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              For workers
+            </p>
+            <p className="mt-3 text-4xl font-bold tracking-tight text-ink tabular-nums">₹0</p>
+            <p className="mt-2 text-sm text-ink-muted">
+              Free to join, browse, and book shifts. Zero deductions from your pay.
+            </p>
+          </div>
+          <div className="border-t border-stroke p-7 sm:border-l sm:border-t-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              Worker hourly pay
+            </p>
+            <p className="mt-3 text-4xl font-bold tracking-tight text-brand tabular-nums">₹120+</p>
+            <p className="mt-2 text-sm text-ink-muted">
+              Set by the business per role. Credited within 24 hours of attendance approval.
+            </p>
+          </div>
+          <div className="border-t border-stroke p-7 sm:border-l sm:border-t-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              Platform service fee
+            </p>
+            <p className="mt-3 text-4xl font-bold tracking-tight text-ink tabular-nums">20%</p>
+            <p className="mt-2 text-sm text-ink-muted">
+              Of worker pay. Itemized on every quote and invoice alongside applicable tax.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
+      <section id="faq" className="mx-auto max-w-3xl px-5 pb-16 pt-4 sm:px-6">
+        <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Frequently asked questions
+        </h2>
+        <div className="mt-6 divide-y divide-stroke rounded-2xl border border-stroke bg-card px-6">
           {FAQ_ITEMS.map((item) => (
-            <details
-              key={item.q}
-              className="group rounded-xl border border-brand/10 bg-white p-5 open:border-brand/30"
-            >
+            <details key={item.q} className="group py-4">
               <summary className="cursor-pointer list-none font-semibold text-ink marker:hidden [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center justify-between gap-4">
+                <span className="flex items-center justify-between gap-4 text-sm sm:text-base">
                   {item.q}
-                  <span className="text-xl text-brand/40 transition-transform group-open:rotate-45">
+                  <span className="text-lg text-ink-muted transition-transform group-open:rotate-45">
                     +
                   </span>
                 </span>
               </summary>
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">{item.a}</p>
+              <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">{item.a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      {/* ===== Final call ===== */}
-      <section className="bg-brand py-20 text-white">
-        <div className="mx-auto max-w-6xl px-6 text-center">
-          <h2 className="text-balance text-3xl font-bold sm:text-4xl">
-            Ready to fill your next shift?
-          </h2>
-          <p className="mt-4 max-w-xl text-lg text-white/80">
-            Post a job in two minutes, or tell us what you need and we'll arrange everything.
-          </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a
-              href="/sign-in"
-              className={buttonVariants({
-                variant: "action",
-                size: "lg",
-                className: "shadow-lg shadow-black/20",
-              })}
-            >
+      {/* ===== Final CTA ===== */}
+      <section className="bg-brand py-14 text-white">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 sm:px-6 md:flex-row md:items-center">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Ready to fill your next shift?
+            </h2>
+            <p className="mt-1.5 text-sm text-white/80 sm:text-base">
+              Post a job in two minutes, or browse open shifts in Ahmedabad right now.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <a href="/sign-in" className={buttonVariants({ variant: "action", size: "lg" })}>
               I need staff
             </a>
             <a
@@ -352,27 +484,27 @@ export default function HomePage() {
               I want work
             </a>
           </div>
-          <a
-            href="https://wa.me/919999999999?text=Hi%2C%20I%20want%20to%20know%20more%20about%20Workforce"
-            className="mt-6 inline-block text-sm text-white/60 underline underline-offset-4 hover:text-white"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Or message us on WhatsApp
-          </a>
         </div>
       </section>
 
       {/* ===== Footer ===== */}
-      <footer className="border-t border-brand/10 bg-white py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm text-ink-muted sm:flex-row">
-          <p>© 2026 Workforce. Ahmedabad pilot.</p>
-          <div className="flex gap-6">
-            <a href="/sign-in" className="hover:text-brand">
+      <footer className="border-t border-stroke bg-card py-7">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-ink-muted sm:flex-row sm:px-6">
+          <p>© 2026 Workforce · Ahmedabad Pilot</p>
+          <div className="flex items-center gap-5">
+            <a href="/sign-in" className="hover:text-ink">
               For businesses
             </a>
-            <a href="/work" className="hover:text-brand">
+            <a href="/work" className="hover:text-ink">
               For workers
+            </a>
+            <a
+              href="https://wa.me/919999999999?text=Hi%2C%20I%20want%20to%20know%20more%20about%20Workforce"
+              className="hover:text-ink"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              WhatsApp
             </a>
           </div>
         </div>
